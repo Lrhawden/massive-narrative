@@ -26,6 +26,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ApprovalsTab } from "@/components/event/ApprovalsTab";
+import { DashboardTab } from "@/components/event/DashboardTab";
 import { EffectsTab } from "@/components/event/EffectsTab";
 import { EffectLibraryTab } from "@/components/event/EffectLibraryTab";
 import { ObjectivesTab } from "@/components/event/ObjectivesTab";
@@ -52,6 +53,7 @@ function EventDetail() {
   });
 
   const currentTurn = event.data?.current_turn ?? 0;
+  const [tab, setTab] = useState("dashboard");
 
   return (
     <main className="mx-auto w-full max-w-4xl px-5 py-8">
@@ -66,8 +68,11 @@ function EventDetail() {
         </p>
       </header>
 
-      <Tabs defaultValue="factions" className="mt-8">
+      <Tabs value={tab} onValueChange={setTab} className="mt-8">
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 p-1">
+          <TabsTrigger value="dashboard" className="h-11 px-4 text-base">
+            Dashboard
+          </TabsTrigger>
           <TabsTrigger value="factions" className="h-11 px-4 text-base">
             Factions
           </TabsTrigger>
@@ -97,6 +102,13 @@ function EventDetail() {
           </TabsTrigger>
         </TabsList>
 
+        <TabsContent value="dashboard" className="mt-6">
+          <DashboardTab
+            eventId={eventId}
+            currentTurn={currentTurn}
+            onOpenApprovals={() => setTab("approvals")}
+          />
+        </TabsContent>
         <TabsContent value="factions" className="mt-6">
           <FactionsTab eventId={eventId} />
         </TabsContent>
