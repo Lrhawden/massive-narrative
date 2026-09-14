@@ -189,6 +189,7 @@ function PlayerScreen() {
   const unreadIds = (feed.data ?? []).filter((post) => post.unread).map((post) => post.id);
   const unreadCount = unreadIds.length;
   useEffect(() => {
+    console.log("MARKDBG", playerId, unreadIds.length);
     if (!playerId || unreadIds.length === 0) return;
     const ids = [...unreadIds];
     const timer = setTimeout(() => {
