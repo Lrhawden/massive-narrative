@@ -1,12 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LogOut, Send } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { getMatchForSubmission, submitResult } from "@/lib/results.functions";
+import { DispatchBody } from "@/components/event/DispatchBody";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,12 +26,12 @@ export const Route = createFileRoute("/play")({
       { title: "My Campaign — Grand Narrative" },
       {
         name: "description",
-        content: "Your faction, your event turn and every match you are fighting this campaign.",
+        content: "Your faction, your dispatches, live effects and every match you are fighting.",
       },
       { property: "og:title", content: "My Campaign — Grand Narrative" },
       {
         property: "og:description",
-        content: "Your faction, your turn and every match you are fighting.",
+        content: "Your dispatches, the effects in play and your matches this turn.",
       },
     ],
   }),
@@ -75,6 +76,28 @@ function PlayerScreen() {
   });
 
   const eventId = me.data?.player.event_id;
+  const playerId = me.data?.player.id;
+  const currentTurn = me.data?.player.events?.current_turn ?? 0;
+  const knownTurn = useRef<number | null>(null);
+
+  const feed = useQuery({
+    queryKey: ["player-posts", eventId],
+    enabled: Boolean(eventId && playerId),
+    queryFn: async () => {
+      const [{ data: posts, error }, { data: reads, error: readError }] = await Promise.all([
+        supabase
+          .from("posts")
+          .select("id, title, body, target_type, sent_at, created_at")
+          .eq("status", "sent")
+          .order("sent_at", { ascending: false, nullsFirst: false }),
+        supabase.from("post_reads").select("post_id").eq("player_id", playerId!),
+      ]);
+      if (error) throw error;
+      if (readError) throw readError;
+      const readIds = new Set((reads ?? []).map((row) => row.post_id));
+      return (posts ?? []).map((post) => ({ ...post, unread: !readIds.has(post.id) }));
+    },
+  });
 
   const effects = useQuery({
     queryKey: ["player-effects", eventId],
@@ -123,6 +146,62 @@ function PlayerScreen() {
     },
   });
 
+  // Live campaign: dispatches, effect changes and turn advances land without a refresh.
+  useEffect(() => {
+    if (!eventId) return;
+    const channel = supabase
+      .channel(`player-${eventId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "posts" }, () => {
+        queryClient.invalidateQueries({ queryKey: ["player-posts", eventId] });
+        toast("New dispatch received.");
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "effects" }, () => {
+        queryClient.invalidateQueries({ queryKey: ["player-effects", eventId] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "score_events" }, () => {
+        queryClient.invalidateQueries({ queryKey: ["player-standings", eventId] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "objectives" }, () => {
+        queryClient.invalidateQueries({ queryKey: ["player-objectives", eventId] });
+      })
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "events", filter: `id=eq.${eventId}` },
+        () => {
+          queryClient.invalidateQueries();
+        },
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [eventId, queryClient]);
+
+  // Announce a turn change once we have seen one already.
+  useEffect(() => {
+    if (knownTurn.current !== null && knownTurn.current !== currentTurn) {
+      toast(`Turn ${currentTurn} has begun.`);
+    }
+    knownTurn.current = currentTurn;
+  }, [currentTurn]);
+
+  // Mark everything on screen as read.
+  const unreadIds = (feed.data ?? []).filter((post) => post.unread).map((post) => post.id);
+  const unreadCount = unreadIds.length;
+  useEffect(() => {
+    if (!playerId || unreadIds.length === 0) return;
+    const ids = [...unreadIds];
+    const timer = setTimeout(() => {
+      // Highlight stays until their next visit; the receipts are written now.
+      // One row at a time so an already-recorded read can't block the rest.
+      for (const postId of ids) {
+        void supabase.from("post_reads").insert({ post_id: postId, player_id: playerId });
+      }
+    }, 2500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playerId, unreadIds.join(",")]);
+
   async function leave() {
     await queryClient.cancelQueries();
     queryClient.clear();
@@ -150,6 +229,7 @@ function PlayerScreen() {
 
   const { player, participations } = me.data;
   const factionColour = player.factions?.colour ?? "var(--color-accent)";
+  const liveEffects = (effects.data ?? []).filter((effect) => effect.status === "active");
 
   return (
     <main className="mx-auto w-full max-w-2xl px-5 py-8">
@@ -159,12 +239,77 @@ function PlayerScreen() {
         <p className="text-gothic mt-2 text-xl" style={{ color: factionColour }}>
           {player.factions?.name ?? "Unassigned"}
         </p>
-        <p className="mt-3 text-lg text-muted-foreground">
-          Turn {player.events?.current_turn ?? 0} · {player.events?.status}
+        <p className="mt-3 flex flex-wrap items-center gap-3 text-lg text-muted-foreground">
+          <span>
+            Turn {currentTurn} · {player.events?.status}
+          </span>
+          {unreadCount > 0 && (
+            <span className="text-gothic rounded-full bg-primary px-3 py-0.5 text-base text-primary-foreground">
+              {unreadCount} new
+            </span>
+          )}
         </p>
       </header>
 
       <section className="mt-8">
+        <h2 className="text-2xl text-foreground">In Effect</h2>
+        <div className="mt-4 space-y-3">
+          {liveEffects.length === 0 && (
+            <p className="text-lg text-muted-foreground">Nothing in play this turn.</p>
+          )}
+          {liveEffects.map((effect) => {
+            const remaining =
+              effect.duration_turns === null
+                ? null
+                : effect.starts_on_turn + effect.duration_turns - currentTurn;
+            return (
+              <article key={effect.id} className="panel p-5">
+                <p className="text-gothic text-sm text-accent capitalize">
+                  {effect.category.replace("_", " ")}
+                </p>
+                <h3 className="mt-1 text-xl text-foreground">{effect.title}</h3>
+                {effect.body && <p className="mt-2 text-lg text-muted-foreground">{effect.body}</p>}
+                <p className="mt-2 text-base text-muted-foreground">
+                  {remaining === null
+                    ? "Permanent"
+                    : `${Math.max(remaining, 0)} turn${remaining === 1 ? "" : "s"} remaining`}
+                </p>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="text-2xl text-foreground">Dispatches</h2>
+        <div className="mt-4 space-y-3">
+          {(feed.data?.length ?? 0) === 0 && (
+            <p className="text-lg text-muted-foreground">No dispatches yet.</p>
+          )}
+          {feed.data?.map((post) => (
+            <article
+              key={post.id}
+              className="panel p-5"
+              style={post.unread ? { borderLeft: `6px solid ${factionColour}` } : undefined}
+            >
+              <p className="text-gothic flex items-center gap-2 text-sm text-muted-foreground">
+                {post.target_type === "player"
+                  ? "For your eyes only"
+                  : post.target_type === "faction"
+                    ? "Faction dispatch"
+                    : "Campaign dispatch"}
+                {post.unread && <span className="text-accent">· new</span>}
+              </p>
+              <h3 className="mt-1 text-xl text-foreground">{post.title}</h3>
+              {post.body && (
+                <DispatchBody text={post.body} className="mt-3 text-lg text-muted-foreground" />
+              )}
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-10">
         <h2 className="text-2xl text-foreground">My Matches</h2>
         <div className="mt-4 space-y-3">
           {participations.length === 0 && (
@@ -177,28 +322,6 @@ function PlayerScreen() {
           ))}
         </div>
       </section>
-
-      {(effects.data?.length ?? 0) > 0 && (
-        <section className="mt-10">
-          <h2 className="text-2xl text-foreground">In Effect</h2>
-          <div className="mt-4 space-y-3">
-            {effects.data?.map((effect) => (
-              <article key={effect.id} className="panel p-5">
-                <p className="text-gothic text-sm text-accent capitalize">
-                  {effect.category.replace("_", " ")}
-                </p>
-                <h3 className="mt-1 text-xl text-foreground">{effect.title}</h3>
-                {effect.body && <p className="mt-2 text-lg text-muted-foreground">{effect.body}</p>}
-                <p className="mt-2 text-base text-muted-foreground">
-                  From turn {effect.starts_on_turn} ·{" "}
-                  {effect.duration_turns ? `${effect.duration_turns} turns` : "permanent"}
-                  {effect.status === "expired" ? " · expired" : ""}
-                </p>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
 
       {(objectives.data?.length ?? 0) > 0 && (
         <section className="mt-10">

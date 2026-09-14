@@ -1,0 +1,156 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { ChevronsRight, Undo2 } from "lucide-react";
+
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+type Preview = {
+  next_turn: number;
+  activating: { id: string; title: string }[];
+  expiring: { id: string; title: string }[];
+  posts: { id: string; title: string }[];
+  banked_points: number;
+  banked_rows: number;
+};
+
+export function TurnControl({ eventId, currentTurn }: { eventId: string; currentTurn: number }) {
+  const queryClient = useQueryClient();
+  const [preview, setPreview] = useState<Preview | null>(null);
+
+  function refreshAll() {
+    queryClient.invalidateQueries();
+  }
+
+  const openPreview = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.rpc("preview_advance_turn", { _event_id: eventId });
+      if (error) throw error;
+      return data as unknown as Preview;
+    },
+    onSuccess: (data) => setPreview(data),
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const advance = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.rpc("advance_turn", { _event_id: eventId });
+      if (error) throw error;
+      return data as unknown as { turn: number };
+    },
+    onSuccess: (data) => {
+      setPreview(null);
+      toast.success(`Turn ${data.turn} begins.`);
+      refreshAll();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const undo = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc("undo_turn", { _event_id: eventId });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Last turn reversed.");
+      refreshAll();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  return (
+    <section className="panel p-6">
+      <p className="text-gothic text-sm text-muted-foreground">Current turn</p>
+      <p className="text-gothic mt-1 text-6xl leading-none text-accent">{currentTurn}</p>
+
+      <div className="mt-5 flex flex-col gap-3">
+        <Button
+          className="h-16 w-full text-xl"
+          disabled={openPreview.isPending}
+          onClick={() => openPreview.mutate()}
+        >
+          <ChevronsRight className="mr-2 size-6" aria-hidden /> Advance Turn
+        </Button>
+        <Button
+          variant="outline"
+          className="h-14 w-full text-lg"
+          disabled={undo.isPending || currentTurn === 0}
+          onClick={() => undo.mutate()}
+        >
+          <Undo2 className="mr-2 size-5" aria-hidden /> Undo last turn
+        </Button>
+      </div>
+
+      <Dialog open={Boolean(preview)} onOpenChange={(open) => !open && setPreview(null)}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-2xl">Advance to turn {preview?.next_turn}</DialogTitle>
+            <DialogDescription className="text-base">
+              Nothing changes until you confirm.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-5 text-lg">
+            <PreviewList label="Effects activating" items={preview?.activating ?? []} />
+            <PreviewList label="Effects expiring" items={preview?.expiring ?? []} />
+            <PreviewList label="Dispatches sending" items={preview?.posts ?? []} />
+            <div>
+              <p className="text-gothic text-sm text-accent">Points released</p>
+              <p className="mt-1 text-foreground">
+                {preview?.banked_points ?? 0} pts across {preview?.banked_rows ?? 0} banked{" "}
+                {preview?.banked_rows === 1 ? "entry" : "entries"}
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-3">
+            <Button
+              variant="outline"
+              className="h-13 text-lg"
+              onClick={() => setPreview(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="h-13 text-lg"
+              disabled={advance.isPending}
+              onClick={() => advance.mutate()}
+            >
+              {advance.isPending ? "Advancing…" : `Confirm turn ${preview?.next_turn}`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
+
+function PreviewList({ label, items }: { label: string; items: { id: string; title: string }[] }) {
+  return (
+    <div>
+      <p className="text-gothic text-sm text-accent">
+        {label} ({items.length})
+      </p>
+      {items.length === 0 ? (
+        <p className="mt-1 text-muted-foreground">None</p>
+      ) : (
+        <ul className="mt-1 space-y-1">
+          {items.map((item) => (
+            <li key={item.id} className="text-foreground">
+              {item.title}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

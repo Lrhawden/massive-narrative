@@ -473,6 +473,112 @@ export type Database = {
           },
         ]
       }
+      post_reads: {
+        Row: {
+          id: string
+          player_id: string
+          post_id: string
+          read_at: string
+        }
+        Insert: {
+          id?: string
+          player_id: string
+          post_id: string
+          read_at?: string
+        }
+        Update: {
+          id?: string
+          player_id?: string
+          post_id?: string
+          read_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_reads_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_reads_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      posts: {
+        Row: {
+          author_id: string | null
+          body: string | null
+          created_at: string
+          event_id: string
+          fires_on_turn: number | null
+          id: string
+          mode: string
+          sent_at: string | null
+          status: string
+          target_faction_id: string | null
+          target_player_id: string | null
+          target_type: string
+          title: string
+        }
+        Insert: {
+          author_id?: string | null
+          body?: string | null
+          created_at?: string
+          event_id: string
+          fires_on_turn?: number | null
+          id?: string
+          mode?: string
+          sent_at?: string | null
+          status?: string
+          target_faction_id?: string | null
+          target_player_id?: string | null
+          target_type?: string
+          title: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string | null
+          created_at?: string
+          event_id?: string
+          fires_on_turn?: number | null
+          id?: string
+          mode?: string
+          sent_at?: string | null
+          status?: string
+          target_faction_id?: string | null
+          target_player_id?: string | null
+          target_type?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "posts_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_target_faction_id_fkey"
+            columns: ["target_faction_id"]
+            isOneToOne: false
+            referencedRelation: "factions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_target_player_id_fkey"
+            columns: ["target_player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           created_at: string
@@ -613,17 +719,55 @@ export type Database = {
           },
         ]
       }
+      turn_log: {
+        Row: {
+          changes: Json
+          created_at: string
+          created_by: string | null
+          event_id: string
+          id: string
+          turn: number
+        }
+        Insert: {
+          changes?: Json
+          created_at?: string
+          created_by?: string | null
+          event_id: string
+          id?: string
+          turn: number
+        }
+        Update: {
+          changes?: Json
+          created_at?: string
+          created_by?: string | null
+          event_id?: string
+          id?: string
+          turn?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "turn_log_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      advance_turn: { Args: { _event_id: string }; Returns: Json }
       is_admin: { Args: never; Returns: boolean }
       is_event_staff: { Args: { _event_id: string }; Returns: boolean }
       is_match_participant: { Args: { _match_id: string }; Returns: boolean }
       my_faction_id: { Args: never; Returns: string }
       my_player_event_id: { Args: never; Returns: string }
       my_player_id: { Args: never; Returns: string }
+      preview_advance_turn: { Args: { _event_id: string }; Returns: Json }
+      undo_turn: { Args: { _event_id: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never
