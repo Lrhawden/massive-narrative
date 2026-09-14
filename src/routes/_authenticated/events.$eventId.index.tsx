@@ -294,7 +294,7 @@ function PlayersTab({ eventId }: { eventId: string }) {
         <div className="space-y-2 sm:w-56">
           <Label className="text-base">Faction</Label>
           <Select value={factionId} onValueChange={setFactionId}>
-            <SelectTrigger className="!h-13 text-lg">
+            <SelectTrigger className="!h-13 text-lg" aria-label="Faction">
               <SelectValue placeholder="Choose faction" />
             </SelectTrigger>
             <SelectContent>
@@ -537,7 +537,7 @@ function MatchesTab({ eventId }: { eventId: string }) {
       <div className="space-y-2">
         <Label className="text-base">Game system</Label>
         <Select value={activeSystem} onValueChange={setSystemId}>
-          <SelectTrigger className="!h-13 text-lg">
+          <SelectTrigger className="!h-13 text-lg" aria-label="Game system filter">
             <SelectValue placeholder="Choose system" />
           </SelectTrigger>
           <SelectContent>
@@ -666,7 +666,7 @@ function AddParticipant({
       <div className="flex-1 space-y-2">
         <Label className="text-base">Add participant</Label>
         <Select value={playerId} onValueChange={setPlayerId}>
-          <SelectTrigger className="!h-13 text-lg">
+          <SelectTrigger className="!h-13 text-lg" aria-label="Add participant">
             <SelectValue placeholder="Choose player" />
           </SelectTrigger>
           <SelectContent>
@@ -681,7 +681,7 @@ function AddParticipant({
       <div className="space-y-2 sm:w-44">
         <Label className="text-base">Role</Label>
         <Select value={role} onValueChange={setRole}>
-          <SelectTrigger className="!h-13 text-lg">
+          <SelectTrigger className="!h-13 text-lg" aria-label="Participant role">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
