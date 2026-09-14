@@ -1,9 +1,22 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { LogOut } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { LogOut, Send } from "lucide-react";
+import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
+import { getMatchForSubmission, submitResult } from "@/lib/results.functions";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export const Route = createFileRoute("/play")({
   ssr: false,
@@ -26,9 +39,9 @@ export const Route = createFileRoute("/play")({
 
 const statusLabels: Record<string, string> = {
   pending: "Not played",
-  submitted: "Result submitted",
+  submitted: "Awaiting DM approval",
   approved: "Result approved",
-  rejected: "Result rejected",
+  rejected: "Sent back by the DM",
 };
 
 function PlayerScreen() {
@@ -43,7 +56,9 @@ function PlayerScreen() {
 
       const { data: player, error } = await supabase
         .from("players")
-        .select("id, display_name, event_id, factions(name, colour), events(name, current_turn, status)")
+        .select(
+          "id, display_name, event_id, faction_id, factions(name, colour), events(name, current_turn, status)",
+        )
         .eq("auth_user_id", userData.user.id)
         .maybeSingle();
       if (error) throw error;
@@ -51,11 +66,60 @@ function PlayerScreen() {
 
       const { data: participations, error: matchError } = await supabase
         .from("match_participants")
-        .select("id, role, outcome, matches(name, mission, status, game_systems(name))")
+        .select("id, role, outcome, match_id, matches(name, mission, status, game_systems(name))")
         .eq("player_id", player.id);
       if (matchError) throw matchError;
 
       return { player, participations: participations ?? [] };
+    },
+  });
+
+  const eventId = me.data?.player.event_id;
+
+  const effects = useQuery({
+    queryKey: ["player-effects", eventId],
+    enabled: Boolean(eventId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("effects")
+        .select("id, title, body, category, starts_on_turn, duration_turns, status")
+        .order("starts_on_turn");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const objectives = useQuery({
+    queryKey: ["player-objectives", eventId],
+    enabled: Boolean(eventId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("objectives")
+        .select("id, title, body, points, status, assigned_player_id")
+        .order("created_at");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const standings = useQuery({
+    queryKey: ["player-standings", eventId],
+    enabled: Boolean(eventId),
+    queryFn: async () => {
+      const [{ data: factions, error: fErr }, { data: scores, error: sErr }] = await Promise.all([
+        supabase.from("factions").select("id, name, colour").eq("event_id", eventId!),
+        supabase.from("score_events").select("faction_id, points"),
+      ]);
+      if (fErr) throw fErr;
+      if (sErr) throw sErr;
+      return (factions ?? [])
+        .map((faction) => ({
+          ...faction,
+          total: (scores ?? [])
+            .filter((row) => row.faction_id === faction.id)
+            .reduce((sum, row) => sum + (row.points ?? 0), 0),
+        }))
+        .sort((a, b) => b.total - a.total);
     },
   });
 
@@ -109,34 +173,223 @@ function PlayerScreen() {
             </p>
           )}
           {participations.map((entry) => (
-            <article key={entry.id} className="panel p-5">
-              <p className="text-gothic text-sm text-accent">
-                {entry.matches?.game_systems?.name ?? "Game system TBC"}
-              </p>
-              <h3 className="mt-1 text-xl text-foreground">{entry.matches?.name}</h3>
-              {entry.matches?.mission && (
-                <p className="mt-1 text-lg text-muted-foreground">
-                  Mission: {entry.matches.mission}
-                </p>
-              )}
-              <p className="mt-3 text-lg">
-                <span className="text-muted-foreground">Your role: </span>
-                <span className="text-foreground capitalize">{entry.role}</span>
-              </p>
-              <p className="text-lg">
-                <span className="text-muted-foreground">Status: </span>
-                <span className="text-foreground">
-                  {statusLabels[entry.matches?.status ?? "pending"]}
-                </span>
-              </p>
-            </article>
+            <MatchCard key={entry.id} entry={entry} />
           ))}
         </div>
       </section>
+
+      {(effects.data?.length ?? 0) > 0 && (
+        <section className="mt-10">
+          <h2 className="text-2xl text-foreground">In Effect</h2>
+          <div className="mt-4 space-y-3">
+            {effects.data?.map((effect) => (
+              <article key={effect.id} className="panel p-5">
+                <p className="text-gothic text-sm text-accent capitalize">
+                  {effect.category.replace("_", " ")}
+                </p>
+                <h3 className="mt-1 text-xl text-foreground">{effect.title}</h3>
+                {effect.body && <p className="mt-2 text-lg text-muted-foreground">{effect.body}</p>}
+                <p className="mt-2 text-base text-muted-foreground">
+                  From turn {effect.starts_on_turn} ·{" "}
+                  {effect.duration_turns ? `${effect.duration_turns} turns` : "permanent"}
+                  {effect.status === "expired" ? " · expired" : ""}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {(objectives.data?.length ?? 0) > 0 && (
+        <section className="mt-10">
+          <h2 className="text-2xl text-foreground">Objectives</h2>
+          <div className="mt-4 space-y-3">
+            {objectives.data?.map((objective) => (
+              <article key={objective.id} className="panel p-5">
+                {objective.assigned_player_id === player.id && (
+                  <p className="text-gothic text-sm text-accent">Secret mission</p>
+                )}
+                <h3 className="mt-1 text-xl text-foreground">{objective.title}</h3>
+                {objective.body && (
+                  <p className="mt-2 text-lg text-muted-foreground">{objective.body}</p>
+                )}
+                <p className="mt-2 text-base text-muted-foreground">
+                  {objective.points} pts · {objective.status}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {(standings.data?.length ?? 0) > 0 && (
+        <section className="mt-10">
+          <h2 className="text-2xl text-foreground">Standings</h2>
+          <ul className="mt-4 space-y-2">
+            {standings.data?.map((faction) => (
+              <li key={faction.id} className="panel flex items-center gap-4 p-4">
+                <span
+                  className="size-6 shrink-0 rounded-full border border-border"
+                  style={{ backgroundColor: faction.colour }}
+                  aria-hidden
+                />
+                <span className="flex-1 text-lg text-foreground">{faction.name}</span>
+                <span className="text-gothic text-xl text-accent">{faction.total}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <Button variant="outline" className="mt-10 h-14 w-full text-lg" onClick={leave}>
         <LogOut className="mr-2 size-5" aria-hidden /> Sign out
       </Button>
     </main>
+  );
+}
+
+type Participation = {
+  id: string;
+  role: string;
+  outcome: string | null;
+  match_id: string;
+  matches: {
+    name: string;
+    mission: string | null;
+    status: string;
+    game_systems: { name: string } | null;
+  } | null;
+};
+
+function MatchCard({ entry }: { entry: Participation }) {
+  const [open, setOpen] = useState(false);
+  const status = entry.matches?.status ?? "pending";
+  const canSubmit = status === "pending" || status === "rejected";
+
+  return (
+    <article className="panel p-5">
+      <p className="text-gothic text-sm text-accent">
+        {entry.matches?.game_systems?.name ?? "Game system TBC"}
+      </p>
+      <h3 className="mt-1 text-xl text-foreground">{entry.matches?.name}</h3>
+      {entry.matches?.mission && (
+        <p className="mt-1 text-lg text-muted-foreground">Mission: {entry.matches.mission}</p>
+      )}
+      <p className="mt-3 text-lg">
+        <span className="text-muted-foreground">Your role: </span>
+        <span className="text-foreground capitalize">{entry.role}</span>
+      </p>
+      <p className="text-lg">
+        <span className="text-muted-foreground">Status: </span>
+        <span className="text-foreground">{statusLabels[status] ?? status}</span>
+      </p>
+
+      {canSubmit && !open && (
+        <Button className="mt-4 h-13 w-full text-lg" onClick={() => setOpen(true)}>
+          <Send className="mr-2 size-5" aria-hidden /> Submit result
+        </Button>
+      )}
+      {open && <SubmitResultForm matchId={entry.match_id} onDone={() => setOpen(false)} />}
+    </article>
+  );
+}
+
+function SubmitResultForm({ matchId, onDone }: { matchId: string; onDone: () => void }) {
+  const queryClient = useQueryClient();
+  const load = useServerFn(getMatchForSubmission);
+  const send = useServerFn(submitResult);
+  const [notes, setNotes] = useState("");
+  const [outcomes, setOutcomes] = useState<Record<string, string>>({});
+
+  const detail = useQuery({
+    queryKey: ["submit-detail", matchId],
+    queryFn: () => load({ data: { matchId } }),
+  });
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const participants = detail.data?.match.match_participants ?? [];
+      const entries = participants.map((p: { id: string }) => ({
+        participantId: p.id,
+        outcome: outcomes[p.id] ?? "draw",
+      }));
+      return send({ data: { matchId, notes, outcomes: entries } });
+    },
+    onSuccess: () => {
+      toast.success("Result sent to your DM.");
+      queryClient.invalidateQueries({ queryKey: ["me"] });
+      onDone();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  if (detail.isLoading) {
+    return <p className="mt-4 text-lg text-muted-foreground">Loading the roster…</p>;
+  }
+
+  const participants = detail.data?.match.match_participants ?? [];
+
+  return (
+    <form
+      className="mt-5 space-y-4 border-t border-border pt-5"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save.mutate();
+      }}
+    >
+      {participants.map((participant: any) => (
+        <div key={participant.id} className="space-y-2">
+          <Label className="text-base">
+            {participant.players?.display_name ?? "Participant"} ({participant.role})
+          </Label>
+          <Select
+            value={outcomes[participant.id] ?? ""}
+            onValueChange={(value) =>
+              setOutcomes((prev) => ({ ...prev, [participant.id]: value }))
+            }
+          >
+            <SelectTrigger
+              className="!h-13 text-lg"
+              aria-label={`Outcome for ${participant.players?.display_name ?? "participant"}`}
+            >
+              <SelectValue placeholder="Outcome" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="win" className="text-lg">
+                Win
+              </SelectItem>
+              <SelectItem value="loss" className="text-lg">
+                Loss
+              </SelectItem>
+              <SelectItem value="draw" className="text-lg">
+                Draw
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      ))}
+
+      <div className="space-y-2">
+        <Label htmlFor="result-notes" className="text-base">
+          What happened?
+        </Label>
+        <Textarea
+          id="result-notes"
+          className="min-h-32 text-lg"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="The Krieg line held until the third wave…"
+        />
+      </div>
+
+      <div className="flex gap-3">
+        <Button type="submit" className="h-13 flex-1 text-lg" disabled={save.isPending}>
+          {save.isPending ? "Sending…" : "Send to DM"}
+        </Button>
+        <Button type="button" variant="outline" className="h-13 text-lg" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    </form>
   );
 }

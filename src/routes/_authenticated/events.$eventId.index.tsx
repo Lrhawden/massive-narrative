@@ -25,6 +25,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ApprovalsTab } from "@/components/event/ApprovalsTab";
+import { EffectsTab } from "@/components/event/EffectsTab";
+import { EffectLibraryTab } from "@/components/event/EffectLibraryTab";
+import { ObjectivesTab } from "@/components/event/ObjectivesTab";
+import { ScoresTab } from "@/components/event/ScoresTab";
 
 export const Route = createFileRoute("/_authenticated/events/$eventId/")({
   component: EventDetail,
@@ -45,6 +50,8 @@ function EventDetail() {
       return data;
     },
   });
+
+  const currentTurn = event.data?.current_turn ?? 0;
 
   return (
     <main className="mx-auto w-full max-w-4xl px-5 py-8">
@@ -73,6 +80,21 @@ function EventDetail() {
           <TabsTrigger value="matches" className="h-11 px-4 text-base">
             Matches
           </TabsTrigger>
+          <TabsTrigger value="approvals" className="h-11 px-4 text-base">
+            Approvals
+          </TabsTrigger>
+          <TabsTrigger value="effects" className="h-11 px-4 text-base">
+            Effects
+          </TabsTrigger>
+          <TabsTrigger value="library" className="h-11 px-4 text-base">
+            Library
+          </TabsTrigger>
+          <TabsTrigger value="objectives" className="h-11 px-4 text-base">
+            Objectives
+          </TabsTrigger>
+          <TabsTrigger value="scores" className="h-11 px-4 text-base">
+            Scores
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="factions" className="mt-6">
@@ -86,6 +108,21 @@ function EventDetail() {
         </TabsContent>
         <TabsContent value="matches" className="mt-6">
           <MatchesTab eventId={eventId} />
+        </TabsContent>
+        <TabsContent value="approvals" className="mt-6">
+          <ApprovalsTab eventId={eventId} currentTurn={currentTurn} />
+        </TabsContent>
+        <TabsContent value="effects" className="mt-6">
+          <EffectsTab eventId={eventId} currentTurn={currentTurn} />
+        </TabsContent>
+        <TabsContent value="library" className="mt-6">
+          <EffectLibraryTab eventId={eventId} />
+        </TabsContent>
+        <TabsContent value="objectives" className="mt-6">
+          <ObjectivesTab eventId={eventId} />
+        </TabsContent>
+        <TabsContent value="scores" className="mt-6">
+          <ScoresTab eventId={eventId} currentTurn={currentTurn} />
         </TabsContent>
       </Tabs>
     </main>
