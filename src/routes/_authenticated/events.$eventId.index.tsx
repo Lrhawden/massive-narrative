@@ -51,6 +51,8 @@ function EventDetail() {
     },
   });
 
+  const currentTurn = event.data?.current_turn ?? 0;
+
   return (
     <main className="mx-auto w-full max-w-4xl px-5 py-8">
       <Link to="/events" className="inline-flex items-center gap-2 text-base text-accent">
