@@ -1,0 +1,717 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { ArrowLeft, Plus, Printer, Trash2 } from "lucide-react";
+
+import { supabase } from "@/integrations/supabase/client";
+import { generateLoginCode } from "@/lib/codes";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+export const Route = createFileRoute("/_authenticated/events/$eventId/")({
+  component: EventDetail,
+});
+
+function EventDetail() {
+  const { eventId } = Route.useParams();
+
+  const event = useQuery({
+    queryKey: ["event", eventId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("events")
+        .select("id, name, status, current_turn")
+        .eq("id", eventId)
+        .single();
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  return (
+    <main className="mx-auto w-full max-w-4xl px-5 py-8">
+      <Link to="/events" className="inline-flex items-center gap-2 text-base text-accent">
+        <ArrowLeft className="size-5" aria-hidden /> All events
+      </Link>
+
+      <header className="mt-4">
+        <h1 className="text-3xl text-foreground">{event.data?.name ?? "Event"}</h1>
+        <p className="mt-1 text-lg text-muted-foreground">
+          {event.data?.status} · turn {event.data?.current_turn ?? 0}
+        </p>
+      </header>
+
+      <Tabs defaultValue="factions" className="mt-8">
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 p-1">
+          <TabsTrigger value="factions" className="h-11 px-4 text-base">
+            Factions
+          </TabsTrigger>
+          <TabsTrigger value="players" className="h-11 px-4 text-base">
+            Players
+          </TabsTrigger>
+          <TabsTrigger value="systems" className="h-11 px-4 text-base">
+            Game Systems
+          </TabsTrigger>
+          <TabsTrigger value="matches" className="h-11 px-4 text-base">
+            Matches
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="factions" className="mt-6">
+          <FactionsTab eventId={eventId} />
+        </TabsContent>
+        <TabsContent value="players" className="mt-6">
+          <PlayersTab eventId={eventId} />
+        </TabsContent>
+        <TabsContent value="systems" className="mt-6">
+          <SystemsTab eventId={eventId} />
+        </TabsContent>
+        <TabsContent value="matches" className="mt-6">
+          <MatchesTab eventId={eventId} />
+        </TabsContent>
+      </Tabs>
+    </main>
+  );
+}
+
+function useFactions(eventId: string) {
+  return useQuery({
+    queryKey: ["factions", eventId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("factions")
+        .select("id, name, colour")
+        .eq("event_id", eventId)
+        .order("name");
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+function usePlayers(eventId: string) {
+  return useQuery({
+    queryKey: ["players", eventId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("players")
+        .select("id, display_name, login_code, faction_id, factions(name, colour)")
+        .eq("event_id", eventId)
+        .order("display_name");
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+function useSystems(eventId: string) {
+  return useQuery({
+    queryKey: ["systems", eventId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("game_systems")
+        .select("id, name, sort_order")
+        .eq("event_id", eventId)
+        .order("sort_order")
+        .order("name");
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+function FactionsTab({ eventId }: { eventId: string }) {
+  const queryClient = useQueryClient();
+  const factions = useFactions(eventId);
+  const [name, setName] = useState("");
+  const [colour, setColour] = useState("#8b1e1e");
+
+  const add = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from("factions")
+        .insert({ event_id: eventId, name: name.trim(), colour });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setName("");
+      queryClient.invalidateQueries({ queryKey: ["factions", eventId] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("factions").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["factions", eventId] }),
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  return (
+    <div className="space-y-6">
+      <form
+        className="panel flex flex-col gap-3 p-5 sm:flex-row sm:items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) add.mutate();
+        }}
+      >
+        <div className="flex-1 space-y-2">
+          <Label htmlFor="faction-name" className="text-base">
+            Faction name
+          </Label>
+          <Input
+            id="faction-name"
+            className="h-13 text-lg"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Death Korps of Krieg"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="faction-colour" className="text-base">
+            Colour
+          </Label>
+          <input
+            id="faction-colour"
+            type="color"
+            value={colour}
+            onChange={(e) => setColour(e.target.value)}
+            className="h-13 w-20 cursor-pointer rounded-md border border-input bg-card"
+          />
+        </div>
+        <Button type="submit" size="lg" className="h-13 text-lg">
+          <Plus className="mr-2 size-5" aria-hidden /> Add
+        </Button>
+      </form>
+
+      <ul className="space-y-3">
+        {factions.data?.length === 0 && (
+          <li className="text-lg text-muted-foreground">No factions yet.</li>
+        )}
+        {factions.data?.map((faction) => (
+          <li key={faction.id} className="panel flex items-center gap-4 p-4">
+            <span
+              className="size-8 shrink-0 rounded-full border border-border"
+              style={{ backgroundColor: faction.colour }}
+              aria-hidden
+            />
+            <span className="flex-1 text-lg text-foreground">{faction.name}</span>
+            <Button
+              variant="ghost"
+              size="lg"
+              className="h-12 text-destructive"
+              onClick={() => remove.mutate(faction.id)}
+              aria-label={`Remove ${faction.name}`}
+            >
+              <Trash2 className="size-5" aria-hidden />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function PlayersTab({ eventId }: { eventId: string }) {
+  const queryClient = useQueryClient();
+  const players = usePlayers(eventId);
+  const factions = useFactions(eventId);
+  const [name, setName] = useState("");
+  const [factionId, setFactionId] = useState<string>("");
+
+  const add = useMutation({
+    mutationFn: async () => {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const { error } = await supabase.from("players").insert({
+          event_id: eventId,
+          display_name: name.trim(),
+          faction_id: factionId || null,
+          login_code: generateLoginCode(),
+        });
+        if (!error) return;
+        if (error.code !== "23505") throw error;
+      }
+      throw new Error("Could not generate a unique code. Try again.");
+    },
+    onSuccess: () => {
+      setName("");
+      queryClient.invalidateQueries({ queryKey: ["players", eventId] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("players").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["players", eventId] }),
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  return (
+    <div className="space-y-6">
+      <form
+        className="panel flex flex-col gap-3 p-5 sm:flex-row sm:items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) add.mutate();
+        }}
+      >
+        <div className="flex-1 space-y-2">
+          <Label htmlFor="player-name" className="text-base">
+            Player name
+          </Label>
+          <Input
+            id="player-name"
+            className="h-13 text-lg"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Sergeant Harker"
+          />
+        </div>
+        <div className="space-y-2 sm:w-56">
+          <Label className="text-base">Faction</Label>
+          <Select value={factionId} onValueChange={setFactionId}>
+            <SelectTrigger className="!h-13 text-lg" aria-label="Faction">
+              <SelectValue placeholder="Choose faction" />
+            </SelectTrigger>
+            <SelectContent>
+              {factions.data?.map((faction) => (
+                <SelectItem key={faction.id} value={faction.id} className="text-lg">
+                  {faction.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Button type="submit" size="lg" className="h-13 text-lg">
+          <Plus className="mr-2 size-5" aria-hidden /> Add
+        </Button>
+      </form>
+
+      <div className="flex justify-end">
+        <Button asChild variant="outline" size="lg" className="h-12">
+          <a
+            href={`/events/${eventId}/print`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center"
+          >
+            <Printer className="mr-2 size-5" aria-hidden /> Print code slips
+          </a>
+        </Button>
+      </div>
+
+      <div className="panel overflow-x-auto p-2">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="text-base">Player</TableHead>
+              <TableHead className="text-base">Faction</TableHead>
+              <TableHead className="text-base">Code</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {players.data?.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={4} className="text-lg text-muted-foreground">
+                  No players yet.
+                </TableCell>
+              </TableRow>
+            )}
+            {players.data?.map((player) => (
+              <TableRow key={player.id}>
+                <TableCell className="text-lg text-foreground">{player.display_name}</TableCell>
+                <TableCell className="text-lg" style={{ color: player.factions?.colour }}>
+                  {player.factions?.name ?? "—"}
+                </TableCell>
+                <TableCell className="code-slab text-xl text-foreground">
+                  {player.login_code}
+                </TableCell>
+                <TableCell className="text-right">
+                  <Button
+                    variant="ghost"
+                    size="lg"
+                    className="h-12 text-destructive"
+                    onClick={() => remove.mutate(player.id)}
+                    aria-label={`Remove ${player.display_name}`}
+                  >
+                    <Trash2 className="size-5" aria-hidden />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}
+
+function SystemsTab({ eventId }: { eventId: string }) {
+  const queryClient = useQueryClient();
+  const systems = useSystems(eventId);
+  const [name, setName] = useState("");
+
+  const add = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("game_systems").insert({
+        event_id: eventId,
+        name: name.trim(),
+        sort_order: systems.data?.length ?? 0,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setName("");
+      queryClient.invalidateQueries({ queryKey: ["systems", eventId] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("game_systems").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["systems", eventId] }),
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  return (
+    <div className="space-y-6">
+      <form
+        className="panel flex flex-col gap-3 p-5 sm:flex-row sm:items-end"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim()) add.mutate();
+        }}
+      >
+        <div className="flex-1 space-y-2">
+          <Label htmlFor="system-name" className="text-base">
+            Game system
+          </Label>
+          <Input
+            id="system-name"
+            className="h-13 text-lg"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Kill Team"
+          />
+        </div>
+        <Button type="submit" size="lg" className="h-13 text-lg">
+          <Plus className="mr-2 size-5" aria-hidden /> Add
+        </Button>
+      </form>
+
+      <ul className="space-y-3">
+        {systems.data?.length === 0 && (
+          <li className="text-lg text-muted-foreground">No game systems yet.</li>
+        )}
+        {systems.data?.map((system) => (
+          <li key={system.id} className="panel flex items-center gap-4 p-4">
+            <span className="flex-1 text-lg text-foreground">{system.name}</span>
+            <Button
+              variant="ghost"
+              size="lg"
+              className="h-12 text-destructive"
+              onClick={() => remove.mutate(system.id)}
+              aria-label={`Remove ${system.name}`}
+            >
+              <Trash2 className="size-5" aria-hidden />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function MatchesTab({ eventId }: { eventId: string }) {
+  const queryClient = useQueryClient();
+  const systems = useSystems(eventId);
+  const players = usePlayers(eventId);
+  const [systemId, setSystemId] = useState<string>("");
+  const [matchName, setMatchName] = useState("");
+  const [mission, setMission] = useState("");
+
+  const activeSystem = systemId || systems.data?.[0]?.id || "";
+
+  const matches = useQuery({
+    queryKey: ["matches", eventId, activeSystem],
+    enabled: Boolean(activeSystem),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("matches")
+        .select("id, name, mission, status, match_participants(id, role, player_id)")
+        .eq("event_id", eventId)
+        .eq("system_id", activeSystem)
+        .order("created_at");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const addMatch = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.from("matches").insert({
+        event_id: eventId,
+        system_id: activeSystem,
+        name: matchName.trim(),
+        mission: mission.trim() || null,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setMatchName("");
+      setMission("");
+      queryClient.invalidateQueries({ queryKey: ["matches", eventId, activeSystem] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const removeMatch = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("matches").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["matches", eventId, activeSystem] }),
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const addParticipant = useMutation({
+    mutationFn: async (vars: { matchId: string; playerId: string; role: string }) => {
+      const { error } = await supabase.from("match_participants").insert({
+        match_id: vars.matchId,
+        player_id: vars.playerId,
+        role: vars.role,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["matches", eventId, activeSystem] }),
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const removeParticipant = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("match_participants").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["matches", eventId, activeSystem] }),
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  if (systems.data?.length === 0) {
+    return (
+      <p className="text-lg text-muted-foreground">
+        Add a game system first, then create matches inside it.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <Label className="text-base">Game system</Label>
+        <Select value={activeSystem} onValueChange={setSystemId}>
+          <SelectTrigger className="!h-13 text-lg" aria-label="Game system filter">
+            <SelectValue placeholder="Choose system" />
+          </SelectTrigger>
+          <SelectContent>
+            {systems.data?.map((system) => (
+              <SelectItem key={system.id} value={system.id} className="text-lg">
+                {system.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <form
+        className="panel space-y-3 p-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (matchName.trim()) addMatch.mutate();
+        }}
+      >
+        <div className="space-y-2">
+          <Label htmlFor="match-name" className="text-base">
+            Match name
+          </Label>
+          <Input
+            id="match-name"
+            className="h-13 text-lg"
+            value={matchName}
+            onChange={(e) => setMatchName(e.target.value)}
+            placeholder="Table 3 — Dawn Assault"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="match-mission" className="text-base">
+            Mission
+          </Label>
+          <Input
+            id="match-mission"
+            className="h-13 text-lg"
+            value={mission}
+            onChange={(e) => setMission(e.target.value)}
+            placeholder="Seize Ground"
+          />
+        </div>
+        <Button type="submit" size="lg" className="h-13 w-full text-lg">
+          <Plus className="mr-2 size-5" aria-hidden /> Create match
+        </Button>
+      </form>
+
+      <div className="space-y-4">
+        {matches.data?.length === 0 && (
+          <p className="text-lg text-muted-foreground">No matches in this system yet.</p>
+        )}
+        {matches.data?.map((match) => (
+          <article key={match.id} className="panel p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-xl text-foreground">{match.name}</h3>
+                <p className="text-base text-muted-foreground">
+                  {match.mission || "No mission set"} · {match.status}
+                </p>
+              </div>
+              <Button
+                variant="ghost"
+                size="lg"
+                className="h-12 text-destructive"
+                onClick={() => removeMatch.mutate(match.id)}
+                aria-label={`Remove ${match.name}`}
+              >
+                <Trash2 className="size-5" aria-hidden />
+              </Button>
+            </div>
+
+            <ul className="mt-4 space-y-2">
+              {match.match_participants?.map((participant) => {
+                const player = players.data?.find((p) => p.id === participant.player_id);
+                return (
+                  <li
+                    key={participant.id}
+                    className="flex items-center gap-3 rounded-md bg-secondary px-3 py-2"
+                  >
+                    <span className="flex-1 text-lg text-foreground">
+                      {player?.display_name ?? "Player"}
+                    </span>
+                    <span className="text-base capitalize text-muted-foreground">
+                      {participant.role}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-10 text-destructive"
+                      onClick={() => removeParticipant.mutate(participant.id)}
+                      aria-label="Remove participant"
+                    >
+                      <Trash2 className="size-4" aria-hidden />
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <AddParticipant
+              players={players.data ?? []}
+              onAdd={(playerId, role) =>
+                addParticipant.mutate({ matchId: match.id, playerId, role })
+              }
+            />
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function AddParticipant({
+  players,
+  onAdd,
+}: {
+  players: { id: string; display_name: string }[];
+  onAdd: (playerId: string, role: string) => void;
+}) {
+  const [playerId, setPlayerId] = useState("");
+  const [role, setRole] = useState("player");
+
+  return (
+    <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+      <div className="flex-1 space-y-2">
+        <Label className="text-base">Add participant</Label>
+        <Select value={playerId} onValueChange={setPlayerId}>
+          <SelectTrigger className="!h-13 text-lg" aria-label="Add participant">
+            <SelectValue placeholder="Choose player" />
+          </SelectTrigger>
+          <SelectContent>
+            {players.map((player) => (
+              <SelectItem key={player.id} value={player.id} className="text-lg">
+                {player.display_name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-2 sm:w-44">
+        <Label className="text-base">Role</Label>
+        <Select value={role} onValueChange={setRole}>
+          <SelectTrigger className="!h-13 text-lg" aria-label="Participant role">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="attacker" className="text-lg">
+              Attacker
+            </SelectItem>
+            <SelectItem value="defender" className="text-lg">
+              Defender
+            </SelectItem>
+            <SelectItem value="player" className="text-lg">
+              Player
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <Button
+        size="lg"
+        variant="outline"
+        className="h-13 text-lg"
+        onClick={() => {
+          if (!playerId) {
+            toast.error("Choose a player first.");
+            return;
+          }
+          onAdd(playerId, role);
+          setPlayerId("");
+        }}
+      >
+        <Plus className="mr-2 size-5" aria-hidden /> Add
+      </Button>
+    </div>
+  );
+}
