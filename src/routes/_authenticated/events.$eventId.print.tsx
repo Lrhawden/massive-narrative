@@ -30,12 +30,12 @@ function PrintSlips() {
     },
   });
 
+  const ready = Boolean(query.data);
   useEffect(() => {
-    if (query.data) {
-      const timer = setTimeout(() => window.print(), 400);
-      return () => clearTimeout(timer);
-    }
-  }, [query.data]);
+    if (!ready) return undefined;
+    const timer = setTimeout(() => window.print(), 400);
+    return () => clearTimeout(timer);
+  }, [ready]);
 
   return (
     <main className="mx-auto w-full max-w-4xl px-5 py-8 print:px-0">
