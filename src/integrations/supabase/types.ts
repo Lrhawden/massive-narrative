@@ -14,13 +14,294 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      event_staff: {
+        Row: {
+          created_at: string
+          event_id: string
+          id: string
+          role: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          event_id: string
+          id?: string
+          role?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_staff_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          created_at: string
+          created_by: string
+          current_turn: number
+          id: string
+          name: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string
+          current_turn?: number
+          id?: string
+          name: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          current_turn?: number
+          id?: string
+          name?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      factions: {
+        Row: {
+          colour: string
+          created_at: string
+          event_id: string
+          id: string
+          name: string
+        }
+        Insert: {
+          colour?: string
+          created_at?: string
+          event_id: string
+          id?: string
+          name: string
+        }
+        Update: {
+          colour?: string
+          created_at?: string
+          event_id?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "factions_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      game_systems: {
+        Row: {
+          created_at: string
+          event_id: string
+          id: string
+          name: string
+          sort_order: number
+        }
+        Insert: {
+          created_at?: string
+          event_id: string
+          id?: string
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          id?: string
+          name?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_systems_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      match_participants: {
+        Row: {
+          created_at: string
+          id: string
+          match_id: string
+          outcome: string | null
+          player_id: string
+          role: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          match_id: string
+          outcome?: string | null
+          player_id: string
+          role?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          match_id?: string
+          outcome?: string | null
+          player_id?: string
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_participants_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "match_participants_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      matches: {
+        Row: {
+          created_at: string
+          event_id: string
+          id: string
+          mission: string | null
+          name: string
+          status: string
+          system_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          event_id: string
+          id?: string
+          mission?: string | null
+          name: string
+          status?: string
+          system_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          id?: string
+          mission?: string | null
+          name?: string
+          status?: string
+          system_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matches_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "matches_system_id_fkey"
+            columns: ["system_id"]
+            isOneToOne: false
+            referencedRelation: "game_systems"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      players: {
+        Row: {
+          auth_user_id: string | null
+          created_at: string
+          display_name: string
+          event_id: string
+          faction_id: string | null
+          id: string
+          last_seen: string | null
+          login_code: string
+        }
+        Insert: {
+          auth_user_id?: string | null
+          created_at?: string
+          display_name: string
+          event_id: string
+          faction_id?: string | null
+          id?: string
+          last_seen?: string | null
+          login_code: string
+        }
+        Update: {
+          auth_user_id?: string | null
+          created_at?: string
+          display_name?: string
+          event_id?: string
+          faction_id?: string | null
+          id?: string
+          last_seen?: string | null
+          login_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "players_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "players_faction_id_fkey"
+            columns: ["faction_id"]
+            isOneToOne: false
+            referencedRelation: "factions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          display_name: string
+          id: string
+          is_admin: boolean
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string
+          id: string
+          is_admin?: boolean
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          id?: string
+          is_admin?: boolean
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      is_admin: { Args: never; Returns: boolean }
+      is_event_staff: { Args: { _event_id: string }; Returns: boolean }
+      is_match_participant: { Args: { _match_id: string }; Returns: boolean }
+      my_player_event_id: { Args: never; Returns: string }
     }
     Enums: {
       [_ in never]: never
