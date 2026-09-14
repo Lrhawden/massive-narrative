@@ -1,0 +1,247 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Check, X } from "lucide-react";
+
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { PickField } from "./EffectLibraryTab";
+import { EffectComposer, ScoreComposer } from "./Consequences";
+
+const outcomes = ["win", "loss", "draw"] as const;
+
+export function ApprovalsTab({
+  eventId,
+  currentTurn,
+}: {
+  eventId: string;
+  currentTurn: number;
+}) {
+  const queue = useQuery({
+    queryKey: ["approvals", eventId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("results")
+        .select(
+          "id, notes, status, created_at, match_id, matches!inner(id, name, mission, status, event_id, game_systems(name), match_participants(id, role, outcome, players(display_name)))",
+        )
+        .eq("status", "pending")
+        .eq("matches.event_id", eventId)
+        .order("created_at");
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  return (
+    <div className="space-y-6">
+      {queue.data?.length === 0 && (
+        <p className="text-lg text-muted-foreground">Nothing waiting for approval.</p>
+      )}
+      {queue.data?.map((result) => (
+        <ResultCard key={result.id} result={result} eventId={eventId} currentTurn={currentTurn} />
+      ))}
+    </div>
+  );
+}
+
+function ResultCard({
+  result,
+  eventId,
+  currentTurn,
+}: {
+  result: any;
+  eventId: string;
+  currentTurn: number;
+}) {
+  const queryClient = useQueryClient();
+  const [notes, setNotes] = useState<string>(result.notes ?? "");
+  const [rejectReason, setRejectReason] = useState("");
+  const [rejecting, setRejecting] = useState(false);
+  const [approved, setApproved] = useState(false);
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["approvals", eventId] });
+    queryClient.invalidateQueries({ queryKey: ["matches", eventId] });
+  };
+
+  const setOutcome = useMutation({
+    mutationFn: async ({ id, outcome }: { id: string; outcome: string }) => {
+      const { error } = await supabase.from("match_participants").update({ outcome }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["approvals", eventId] }),
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const approve = useMutation({
+    mutationFn: async () => {
+      const { data: userData } = await supabase.auth.getUser();
+      const { error } = await supabase
+        .from("results")
+        .update({
+          notes: notes.trim() || null,
+          status: "approved",
+          approved_by: userData.user?.id ?? null,
+          approved_at: new Date().toISOString(),
+        })
+        .eq("id", result.id);
+      if (error) throw error;
+      const { error: matchError } = await supabase
+        .from("matches")
+        .update({ status: "approved" })
+        .eq("id", result.match_id);
+      if (matchError) throw matchError;
+    },
+    onSuccess: () => {
+      setApproved(true);
+      toast.success("Result approved. Now apply the consequences.");
+      queryClient.invalidateQueries({ queryKey: ["matches", eventId] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const reject = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from("results")
+        .update({ status: "rejected", reject_reason: rejectReason.trim() || null })
+        .eq("id", result.id);
+      if (error) throw error;
+      const { error: matchError } = await supabase
+        .from("matches")
+        .update({ status: "rejected" })
+        .eq("id", result.match_id);
+      if (matchError) throw matchError;
+    },
+    onSuccess: () => {
+      toast.success("Sent back to the players.");
+      invalidate();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const match = result.matches;
+
+  if (approved) {
+    return (
+      <section className="panel p-5">
+        <p className="text-gothic text-sm text-accent">Apply consequences</p>
+        <h3 className="mt-1 text-xl text-foreground">{match?.name}</h3>
+        <p className="mt-2 text-base text-muted-foreground">
+          Add as many effects and score entries as the battle deserves. Effects stay pending until
+          their turn.
+        </p>
+        <div className="mt-5 space-y-6">
+          <div>
+            <h4 className="text-lg text-foreground">Effects</h4>
+            <div className="mt-3">
+              <EffectComposer
+                eventId={eventId}
+                currentTurn={currentTurn}
+                matchId={result.match_id}
+              />
+            </div>
+          </div>
+          <div>
+            <h4 className="text-lg text-foreground">Score</h4>
+            <div className="mt-3">
+              <ScoreComposer eventId={eventId} currentTurn={currentTurn} matchId={result.match_id} />
+            </div>
+          </div>
+        </div>
+        <Button
+          variant="outline"
+          className="mt-6 h-13 w-full text-lg"
+          onClick={() => {
+            setApproved(false);
+            invalidate();
+          }}
+        >
+          Done with this match
+        </Button>
+      </section>
+    );
+  }
+
+  return (
+    <section className="panel p-5">
+      <p className="text-gothic text-sm text-accent">
+        {match?.game_systems?.name ?? "Game system TBC"}
+      </p>
+      <h3 className="mt-1 text-xl text-foreground">{match?.name}</h3>
+      {match?.mission && (
+        <p className="mt-1 text-lg text-muted-foreground">Mission: {match.mission}</p>
+      )}
+
+      <ul className="mt-4 space-y-3">
+        {match?.match_participants?.map((participant: any) => (
+          <li key={participant.id} className="flex flex-wrap items-end gap-3">
+            <span className="flex-1 text-lg text-foreground">
+              {participant.players?.display_name ?? "Participant"}{" "}
+              <span className="text-muted-foreground">({participant.role})</span>
+            </span>
+            <div className="w-40">
+              <PickField
+                label="Outcome"
+                value={participant.outcome ?? "draw"}
+                options={outcomes}
+                onChange={(outcome) => setOutcome.mutate({ id: participant.id, outcome })}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-5 space-y-2">
+        <Label htmlFor={`notes-${result.id}`} className="text-base">
+          Player notes (amend before approving)
+        </Label>
+        <Textarea
+          id={`notes-${result.id}`}
+          className="min-h-28 text-lg"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
+      </div>
+
+      <div className="mt-5 flex flex-wrap gap-3">
+        <Button className="h-13 flex-1 text-lg" onClick={() => approve.mutate()}>
+          <Check className="mr-2 size-5" aria-hidden /> Approve
+        </Button>
+        <Button
+          variant="outline"
+          className="h-13 text-lg text-destructive"
+          onClick={() => setRejecting((value) => !value)}
+        >
+          <X className="mr-2 size-5" aria-hidden /> Reject
+        </Button>
+      </div>
+
+      {rejecting && (
+        <div className="mt-4 space-y-2">
+          <Label htmlFor={`reject-${result.id}`} className="text-base">
+            Reason
+          </Label>
+          <Input
+            id={`reject-${result.id}`}
+            className="h-13 text-lg"
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="Outcomes don't match the mission"
+          />
+          <Button
+            variant="outline"
+            className="h-13 w-full text-lg text-destructive"
+            onClick={() => reject.mutate()}
+          >
+            Send back to players
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
