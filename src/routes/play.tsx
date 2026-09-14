@@ -194,9 +194,11 @@ function PlayerScreen() {
     const timer = setTimeout(() => {
       // Highlight stays until their next visit; the receipts are written now.
       // One row at a time so an already-recorded read can't block the rest.
-      for (const postId of ids) {
-        void supabase.from("post_reads").insert({ post_id: postId, player_id: playerId });
-      }
+      void (async () => {
+        for (const postId of ids) {
+          await supabase.from("post_reads").insert({ post_id: postId, player_id: playerId });
+        }
+      })();
     }, 2500);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
