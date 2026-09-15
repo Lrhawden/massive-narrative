@@ -176,8 +176,8 @@ export function useEventSenders(eventId: string | undefined) {
 }
 
 /** Signed URLs for private media, keyed by storage path. */
-export function useMediaUrls(paths: string[]) {
-  const key = [...new Set(paths)].sort();
+export function useMediaUrls(paths: (string | null)[]) {
+  const key = [...new Set(paths.filter((path): path is string => Boolean(path)))].sort();
   return useQuery({
     queryKey: ["media-urls", key],
     enabled: key.length > 0,
