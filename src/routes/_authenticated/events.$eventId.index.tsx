@@ -695,20 +695,55 @@ function SystemsTab({ eventId }: { eventId: string }) {
         {systems.data?.length === 0 && (
           <li className="text-lg text-muted-foreground">No game systems yet.</li>
         )}
-        {systems.data?.map((system) => (
-          <li key={system.id} className="panel flex items-center gap-4 p-4">
-            <span className="flex-1 text-lg text-foreground">{system.name}</span>
-            <Button
-              variant="ghost"
-              size="lg"
-              className="h-12 text-destructive"
-              onClick={() => remove.mutate(system.id)}
-              aria-label={`Remove ${system.name}`}
-            >
-              <Trash2 className="size-5" aria-hidden />
-            </Button>
-          </li>
-        ))}
+        {systems.data?.map((system) =>
+          editingId === system.id ? (
+            <li key={system.id} className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
+              <div className="flex-1 space-y-2">
+                <Label className="text-base">Game system</Label>
+                <Input
+                  className="h-13 text-lg"
+                  aria-label="Game system name"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                />
+              </div>
+              <Button className="h-13 text-lg" onClick={() => update.mutate()}>
+                Save
+              </Button>
+              <Button
+                variant="outline"
+                className="h-13 text-lg"
+                onClick={() => setEditingId(null)}
+              >
+                Cancel
+              </Button>
+            </li>
+          ) : (
+            <li key={system.id} className="panel flex items-center gap-4 p-4">
+              <span className="flex-1 text-lg text-foreground">{system.name}</span>
+              <Button
+                variant="outline"
+                className="h-12 text-base"
+                onClick={() => {
+                  setEditingId(system.id);
+                  setEditName(system.name);
+                }}
+              >
+                <Pencil className="mr-2 size-4" aria-hidden /> Edit
+              </Button>
+              <Button
+                variant="ghost"
+                size="lg"
+                className="h-12 text-destructive"
+                onClick={() => remove.mutate(system.id)}
+                aria-label={`Remove ${system.name}`}
+              >
+                <Trash2 className="size-5" aria-hidden />
+              </Button>
+            </li>
+          ),
+        )}
+
       </ul>
     </div>
   );
