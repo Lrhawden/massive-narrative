@@ -35,11 +35,15 @@ import { ScoresTab } from "@/components/event/ScoresTab";
 import { SendersTab } from "@/components/event/SendersTab";
 
 export const Route = createFileRoute("/_authenticated/events/$eventId/")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    tab: typeof search["tab"] === "string" ? (search["tab"] as string) : undefined,
+  }),
   component: EventDetail,
 });
 
 function EventDetail() {
   const { eventId } = Route.useParams();
+  const { tab: initialTab } = Route.useSearch();
 
   const event = useQuery({
     queryKey: ["event", eventId],
@@ -55,7 +59,7 @@ function EventDetail() {
   });
 
   const currentTurn = event.data?.current_turn ?? 0;
-  const [tab, setTab] = useState("dashboard");
+  const [tab, setTab] = useState(initialTab ?? "dashboard");
 
   return (
     <main className="mx-auto w-full max-w-4xl px-5 py-8">

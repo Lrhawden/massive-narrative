@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronsRight, Undo2 } from "lucide-react";
+import { ChevronsRight, Loader2, Undo2 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -75,15 +75,20 @@ export function TurnControl({ eventId, currentTurn }: { eventId: string; current
       <div className="mt-5 flex flex-col gap-3">
         <Button
           className="h-16 w-full text-xl"
-          disabled={openPreview.isPending}
+          disabled={openPreview.isPending || advance.isPending}
           onClick={() => openPreview.mutate()}
         >
-          <ChevronsRight className="mr-2 size-6" aria-hidden /> Advance Turn
+          {advance.isPending ? (
+            <Loader2 className="mr-2 size-6 animate-spin" aria-hidden />
+          ) : (
+            <ChevronsRight className="mr-2 size-6" aria-hidden />
+          )}
+          {advance.isPending ? "Advancing…" : "Advance Turn"}
         </Button>
         <Button
           variant="outline"
           className="h-14 w-full text-lg"
-          disabled={undo.isPending || currentTurn === 0}
+          disabled={undo.isPending || advance.isPending || currentTurn === 0}
           onClick={() => undo.mutate()}
         >
           <Undo2 className="mr-2 size-5" aria-hidden /> Undo last turn
@@ -125,6 +130,9 @@ export function TurnControl({ eventId, currentTurn }: { eventId: string; current
               disabled={advance.isPending}
               onClick={() => advance.mutate()}
             >
+              {advance.isPending && (
+                <Loader2 className="mr-2 size-5 animate-spin" aria-hidden />
+              )}
               {advance.isPending ? "Advancing…" : `Confirm turn ${preview?.next_turn}`}
             </Button>
           </DialogFooter>

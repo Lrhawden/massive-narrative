@@ -920,6 +920,10 @@ export type Database = {
     }
     Functions: {
       advance_turn: { Args: { _event_id: string }; Returns: Json }
+      clone_event: {
+        Args: { _name: string; _opts?: Json; _source_id: string }
+        Returns: string
+      }
       is_admin: { Args: never; Returns: boolean }
       is_event_staff: { Args: { _event_id: string }; Returns: boolean }
       is_match_participant: { Args: { _match_id: string }; Returns: boolean }
