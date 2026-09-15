@@ -367,19 +367,19 @@ function PlayerScreen() {
           <h2 className="text-2xl text-foreground">Objectives</h2>
           <div className="mt-4 space-y-3">
             {objectives.data?.map((objective) => (
-              <article key={objective.id} className="panel p-5">
-                {objective.assigned_player_id === player.id && (
-                  <p className="text-gothic text-sm text-accent">Secret mission</p>
+              <ObjectiveCard
+                key={objective.id}
+                objective={objective as any}
+                secret={objective.assigned_player_id === player.id}
+                claims={(myClaims.data ?? []).filter(
+                  (claim) => claim.objective_id === objective.id,
                 )}
-                <h3 className="mt-1 text-xl text-foreground">{objective.title}</h3>
-                {objective.body && (
-                  <p className="mt-2 text-lg text-muted-foreground">{objective.body}</p>
-                )}
-                <p className="mt-2 text-base text-muted-foreground">
-                  {objective.points} pts · {objective.status}
-                </p>
-              </article>
+                onClaimed={() => {
+                  queryClient.invalidateQueries({ queryKey: ["player-claims", playerId] });
+                }}
+              />
             ))}
+
           </div>
         </section>
       )}
