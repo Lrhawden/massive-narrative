@@ -7,7 +7,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { getMatchForSubmission, submitResult } from "@/lib/results.functions";
-import { DispatchBody } from "@/components/event/DispatchBody";
+import { DispatchReveal } from "@/components/event/HeroReveal";
 import { MediaAttachments } from "@/components/event/MediaAttachments";
 import { SenderBadge } from "@/components/event/SenderBadge";
 import { Button } from "@/components/ui/button";
