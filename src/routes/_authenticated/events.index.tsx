@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CloneEvent } from "@/components/event/CloneEvent";
 
 export const Route = createFileRoute("/_authenticated/events/")({
   component: EventsPage,
@@ -109,6 +110,8 @@ function EventsPage() {
             <Plus className="mr-2 size-5" aria-hidden /> Create
           </Button>
         </form>
+
+        <CloneEvent events={events.data ?? undefined} />
       </section>
 
       <section className="mt-8 space-y-3">
@@ -121,6 +124,7 @@ function EventsPage() {
             key={event.id}
             to="/events/$eventId"
             params={{ eventId: event.id }}
+            search={{ tab: undefined }}
             className="panel block p-5 transition-colors hover:border-accent"
           >
             <h3 className="text-xl text-foreground">{event.name}</h3>

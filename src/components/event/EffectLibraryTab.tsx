@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { Copy, Download, Plus, Trash2, Upload } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -105,8 +105,90 @@ export function EffectLibraryTab({ eventId }: { eventId: string }) {
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  function exportLibrary() {
+    const rows = (definitions.data ?? []).map((row: any) => ({
+      title: row.title,
+      body: row.body,
+      category: row.category,
+      target_type: row.target_type,
+      default_start_turn: row.default_start_turn,
+      default_duration: row.default_duration,
+      visibility: row.visibility,
+    }));
+    const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "effect-library.json";
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${rows.length} presets.`);
+  }
+
+  const importLibrary = useMutation({
+    mutationFn: async (file: File) => {
+      const parsed = JSON.parse(await file.text());
+      if (!Array.isArray(parsed)) throw new Error("That file isn't an exported library.");
+      const rows = parsed
+        .filter((row: any) => row && typeof row.title === "string" && row.title.trim())
+        .map((row: any) => ({
+          event_id: eventId,
+          title: String(row.title).trim(),
+          body: row.body ? String(row.body) : null,
+          category: categories.includes(row.category) ? row.category : "narrative",
+          target_type: targetTypes.includes(row.target_type) ? row.target_type : "all",
+          default_start_turn: Number(row.default_start_turn) || 1,
+          default_duration: row.default_duration ? Number(row.default_duration) : null,
+          visibility: visibilities.includes(row.visibility) ? row.visibility : "public",
+        }));
+      if (rows.length === 0) throw new Error("No presets found in that file.");
+      const { error } = await supabase.from("effect_definitions").insert(rows);
+      if (error) throw error;
+      return rows.length;
+    },
+    onSuccess: (count) => {
+      toast.success(`Imported ${count} presets.`);
+      invalidate();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
   return (
     <div className="space-y-6">
+      <div className="panel flex flex-col gap-3 p-5 sm:flex-row">
+        <Button
+          type="button"
+          variant="outline"
+          className="h-13 flex-1 text-lg"
+          onClick={exportLibrary}
+        >
+          <Download className="mr-2 size-5" aria-hidden /> Export library
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-13 flex-1 text-lg"
+          disabled={importLibrary.isPending}
+          onClick={() => fileInput.current?.click()}
+        >
+          <Upload className="mr-2 size-5" aria-hidden />
+          {importLibrary.isPending ? "Importing…" : "Import library"}
+        </Button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) importLibrary.mutate(file);
+            e.target.value = "";
+          }}
+        />
+      </div>
+
       <form
         className="panel space-y-4 p-5"
         onSubmit={(e) => {
