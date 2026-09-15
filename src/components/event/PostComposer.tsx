@@ -52,6 +52,9 @@ export function PostComposer({
   const [playerId, setPlayerId] = useState("");
   const [senderId, setSenderId] = useState("");
   const [attachments, setAttachments] = useState<MediaRow[]>([]);
+  const [hero, setHero] = useState<MediaRow | null>(null);
+  const [revealMode, setRevealMode] = useState("instant");
+  const [revealDelay, setRevealDelay] = useState("2500");
   const [scheduleTurn, setScheduleTurn] = useState(String(currentTurn + 1));
   const [preview, setPreview] = useState(false);
 
@@ -100,6 +103,9 @@ export function PostComposer({
           title: title.trim(),
           body: body.trim() || null,
           sender_id: senderId || null,
+          hero_media_id: hero?.id ?? null,
+          reveal_mode: hero ? revealMode : "instant",
+          reveal_delay_ms: Number(revealDelay) || 2500,
           mode: mode === "now" ? "manual" : "scheduled",
           fires_on_turn: mode === "now" ? null : fires,
           target_type: targetType,
@@ -192,7 +198,16 @@ export function PostComposer({
           </div>
           {preview ? (
             <div className="rounded-md border border-border p-4 text-lg">
-              <DispatchBody text={body || "Nothing written yet."} />
+              {hero ? (
+                <DispatchReveal
+                  hero={hero}
+                  body={body || "Nothing written yet."}
+                  revealMode={revealMode}
+                  revealDelayMs={Number(revealDelay) || 2500}
+                />
+              ) : (
+                <DispatchBody text={body || "Nothing written yet."} />
+              )}
             </div>
           ) : (
             <Textarea
