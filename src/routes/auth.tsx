@@ -10,12 +10,12 @@ import { Label } from "@/components/ui/label";
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Staff Login — Grand Narrative" },
+      { title: "Staff Login — Massive Narrative" },
       {
         name: "description",
         content: "Admins and dungeon masters sign in to create and run campaign events.",
       },
-      { property: "og:title", content: "Staff Login — Grand Narrative" },
+      { property: "og:title", content: "Staff Login — Massive Narrative" },
       {
         property: "og:description",
         content: "Admins and dungeon masters sign in to run campaign events.",

@@ -79,13 +79,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Grand Narrative — Warhammer Campaign Manager" },
+      { title: "Massive Narrative — Warhammer Campaign Manager" },
       {
         name: "description",
         content:
           "Run Warhammer narrative campaigns: factions, players, game systems and matches in one dark, hall-ready command table.",
       },
-      { property: "og:title", content: "Grand Narrative — Warhammer Campaign Manager" },
+      { property: "og:title", content: "Massive Narrative — Warhammer Campaign Manager" },
       {
         property: "og:description",
         content: "Run Warhammer narrative campaigns from one dark, hall-ready command table.",

@@ -14,13 +14,13 @@ import { Label } from "@/components/ui/label";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Grand Narrative — Enter the Campaign" },
+      { title: "Massive Narrative — Enter the Campaign" },
       {
         name: "description",
         content:
           "Players enter a six-character code to see their faction and matches. Staff sign in to run the campaign.",
       },
-      { property: "og:title", content: "Grand Narrative — Enter the Campaign" },
+      { property: "og:title", content: "Massive Narrative — Enter the Campaign" },
       {
         property: "og:description",
         content: "Players enter a six-character code. Staff sign in to run the campaign.",
@@ -67,7 +67,7 @@ function Landing() {
       <header className="text-center">
         <p className="text-gothic text-sm text-accent">Campaign Command</p>
         <h1 className="mt-2 text-4xl leading-tight text-foreground sm:text-5xl">
-          Grand Narrative
+          Massive Narrative
         </h1>
         <p className="mt-3 text-base text-muted-foreground">
           The war is long. Your part in it starts here.
