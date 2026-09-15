@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PickField, visibilities } from "./EffectLibraryTab";
 import { useEventFactions, useEventPlayers } from "./hooks";
+import { claimLimitLabels, claimLimits } from "./claims";
+
 import {
   Select,
   SelectContent,
@@ -180,6 +182,25 @@ export function ObjectivesTab({ eventId }: { eventId: string }) {
           options={visibilities}
           onChange={(visibility) => onChange({ ...value, visibility })}
         />
+        <div className="space-y-2">
+          <Label className="text-base">Who can claim it</Label>
+          <Select
+            value={value.claimLimit}
+            onValueChange={(claimLimit) => onChange({ ...value, claimLimit })}
+          >
+            <SelectTrigger className="!h-13 text-lg" aria-label="Claim limit">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {claimLimits.map((option) => (
+                <SelectItem key={option} value={option} className="text-lg">
+                  {claimLimitLabels[option]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         <div className="space-y-2">
           <Label className="text-base">Faction (optional)</Label>
           <Select
