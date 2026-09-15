@@ -43,6 +43,13 @@
       "when": 1789466639690,
       "tag": "0005_turn_engine_fixes_and_clone_event",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1789472343458,
+      "tag": "0006_creator_only_event_deletion",
+      "breakpoints": true
     }
   ]
 }
