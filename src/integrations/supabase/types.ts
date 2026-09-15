@@ -70,6 +70,7 @@ export type Database = {
           duration_turns: number | null
           event_id: string
           id: string
+          media_id: string | null
           source_definition_id: string | null
           source_match_id: string | null
           starts_on_turn: number
@@ -88,6 +89,7 @@ export type Database = {
           duration_turns?: number | null
           event_id: string
           id?: string
+          media_id?: string | null
           source_definition_id?: string | null
           source_match_id?: string | null
           starts_on_turn?: number
@@ -106,6 +108,7 @@ export type Database = {
           duration_turns?: number | null
           event_id?: string
           id?: string
+          media_id?: string | null
           source_definition_id?: string | null
           source_match_id?: string | null
           starts_on_turn?: number
@@ -122,6 +125,13 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "effects_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
             referencedColumns: ["id"]
           },
           {
@@ -428,6 +438,7 @@ export type Database = {
           created_at: string
           event_id: string
           id: string
+          media_id: string | null
           points: number
           status: string
           title: string
@@ -440,6 +451,7 @@ export type Database = {
           created_at?: string
           event_id: string
           id?: string
+          media_id?: string | null
           points?: number
           status?: string
           title: string
@@ -452,6 +464,7 @@ export type Database = {
           created_at?: string
           event_id?: string
           id?: string
+          media_id?: string | null
           points?: number
           status?: string
           title?: string
@@ -477,6 +490,13 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "objectives_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
             referencedColumns: ["id"]
           },
         ]
@@ -611,8 +631,11 @@ export type Database = {
           created_at: string
           event_id: string
           fires_on_turn: number | null
+          hero_media_id: string | null
           id: string
           mode: string
+          reveal_delay_ms: number
+          reveal_mode: string
           sender_id: string | null
           sent_at: string | null
           status: string
@@ -627,8 +650,11 @@ export type Database = {
           created_at?: string
           event_id: string
           fires_on_turn?: number | null
+          hero_media_id?: string | null
           id?: string
           mode?: string
+          reveal_delay_ms?: number
+          reveal_mode?: string
           sender_id?: string | null
           sent_at?: string | null
           status?: string
@@ -643,8 +669,11 @@ export type Database = {
           created_at?: string
           event_id?: string
           fires_on_turn?: number | null
+          hero_media_id?: string | null
           id?: string
           mode?: string
+          reveal_delay_ms?: number
+          reveal_mode?: string
           sender_id?: string | null
           sent_at?: string | null
           status?: string
@@ -659,6 +688,13 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_hero_media_id_fkey"
+            columns: ["hero_media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
             referencedColumns: ["id"]
           },
           {
