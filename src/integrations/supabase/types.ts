@@ -386,7 +386,9 @@ export type Database = {
           id: string
           kind: string
           mime_type: string | null
-          storage_path: string
+          pending_upload: boolean
+          ref: string | null
+          storage_path: string | null
           uploaded_by: string | null
           width: number | null
         }
@@ -401,7 +403,9 @@ export type Database = {
           id?: string
           kind: string
           mime_type?: string | null
-          storage_path: string
+          pending_upload?: boolean
+          ref?: string | null
+          storage_path?: string | null
           uploaded_by?: string | null
           width?: number | null
         }
@@ -416,7 +420,9 @@ export type Database = {
           id?: string
           kind?: string
           mime_type?: string | null
-          storage_path?: string
+          pending_upload?: boolean
+          ref?: string | null
+          storage_path?: string | null
           uploaded_by?: string | null
           width?: number | null
         }
@@ -961,6 +967,12 @@ export type Database = {
         Returns: string
       }
       delete_event: { Args: { _event_id: string }; Returns: Json }
+      export_campaign: { Args: { _event_id: string }; Returns: Json }
+      generate_login_code: { Args: never; Returns: string }
+      import_campaign: {
+        Args: { _dry_run?: boolean; _event_id: string; _payload: Json }
+        Returns: Json
+      }
       is_admin: { Args: never; Returns: boolean }
       is_event_staff: { Args: { _event_id: string }; Returns: boolean }
       is_match_participant: { Args: { _match_id: string }; Returns: boolean }
