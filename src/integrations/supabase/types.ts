@@ -924,6 +924,7 @@ export type Database = {
         Args: { _name: string; _opts?: Json; _source_id: string }
         Returns: string
       }
+      delete_event: { Args: { _event_id: string }; Returns: Json }
       is_admin: { Args: never; Returns: boolean }
       is_event_staff: { Args: { _event_id: string }; Returns: boolean }
       is_match_participant: { Args: { _match_id: string }; Returns: boolean }
