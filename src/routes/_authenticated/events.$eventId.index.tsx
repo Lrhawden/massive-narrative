@@ -61,6 +61,28 @@ function EventDetail() {
 
   const currentTurn = event.data?.current_turn ?? 0;
   const [tab, setTab] = useState(initialTab ?? "dashboard");
+  const queryClient = useQueryClient();
+  const [editingEvent, setEditingEvent] = useState(false);
+  const [eventName, setEventName] = useState("");
+  const [eventStatus, setEventStatus] = useState("setup");
+
+  const saveEvent = useMutation({
+    mutationFn: async () => {
+      if (!eventName.trim()) throw new Error("Give the event a name.");
+      const { error } = await supabase
+        .from("events")
+        .update({ name: eventName.trim(), status: eventStatus })
+        .eq("id", eventId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setEditingEvent(false);
+      queryClient.invalidateQueries({ queryKey: ["event", eventId] });
+      queryClient.invalidateQueries({ queryKey: ["events"] });
+      toast.success("Event updated.");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
 
   return (
     <main className="mx-auto w-full max-w-4xl px-5 py-8">
@@ -69,11 +91,68 @@ function EventDetail() {
       </Link>
 
       <header className="mt-4">
-        <h1 className="text-3xl text-foreground">{event.data?.name ?? "Event"}</h1>
-        <p className="mt-1 text-lg text-muted-foreground">
-          {event.data?.status} · turn {event.data?.current_turn ?? 0}
-        </p>
+        {editingEvent ? (
+          <div className="panel space-y-3 p-5">
+            <div className="space-y-2">
+              <Label className="text-base">Event name</Label>
+              <Input
+                className="h-13 text-lg"
+                aria-label="Event name"
+                value={eventName}
+                onChange={(e) => setEventName(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-base">Status</Label>
+              <Select value={eventStatus} onValueChange={setEventStatus}>
+                <SelectTrigger className="!h-13 text-lg" aria-label="Event status">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {["setup", "prep", "narrative", "complete"].map((option) => (
+                    <SelectItem key={option} value={option} className="text-lg capitalize">
+                      {option}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex gap-3">
+              <Button className="h-13 text-lg" onClick={() => saveEvent.mutate()}>
+                Save
+              </Button>
+              <Button
+                variant="outline"
+                className="h-13 text-lg"
+                onClick={() => setEditingEvent(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h1 className="text-3xl text-foreground">{event.data?.name ?? "Event"}</h1>
+              <p className="mt-1 text-lg text-muted-foreground">
+                {event.data?.status} · turn {event.data?.current_turn ?? 0}
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              className="h-12 text-base"
+              onClick={() => {
+                setEventName(event.data?.name ?? "");
+                setEventStatus(event.data?.status ?? "setup");
+                setEditingEvent(true);
+              }}
+            >
+              <Pencil className="mr-2 size-4" aria-hidden /> Edit
+            </Button>
+          </div>
+        )}
       </header>
+
 
       <Tabs value={tab} onValueChange={setTab} className="mt-8">
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 p-1">
