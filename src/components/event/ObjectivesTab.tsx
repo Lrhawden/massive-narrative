@@ -290,7 +290,12 @@ export function ObjectivesTab({ eventId }: { eventId: string }) {
               {objective.body && (
                 <p className="mt-2 text-lg text-muted-foreground">{objective.body}</p>
               )}
-              <p className="mt-2 text-base text-muted-foreground">{objective.points} pts</p>
+              <p className="mt-2 text-base text-muted-foreground">
+                {objective.points} pts ·{" "}
+                {claimLimitLabels[(objective as { claim_limit?: string }).claim_limit ?? ""] ??
+                  "Once each"}
+              </p>
+
               <div className="mt-4 flex flex-wrap items-end gap-3">
                 <div className="w-40">
                   <PickField
@@ -312,6 +317,9 @@ export function ObjectivesTab({ eventId }: { eventId: string }) {
                       visibility: objective.visibility,
                       factionId: objective.assigned_faction_id ?? "",
                       playerId: objective.assigned_player_id ?? "",
+                      claimLimit:
+                        (objective as { claim_limit?: string }).claim_limit ?? "per_player_once",
+
                     });
                   }}
                 >
