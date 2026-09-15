@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PickField } from "./EffectLibraryTab";
 import { EffectComposer, ScoreComposer } from "./Consequences";
+import { ClaimsQueue } from "./ClaimsQueue";
+
 
 const outcomes = ["win", "loss", "draw"] as const;
 
@@ -37,16 +39,34 @@ export function ApprovalsTab({
   });
 
   return (
-    <div className="space-y-6">
-      {queue.data?.length === 0 && (
-        <p className="text-lg text-muted-foreground">Nothing waiting for approval.</p>
-      )}
-      {queue.data?.map((result) => (
-        <ResultCard key={result.id} result={result} eventId={eventId} currentTurn={currentTurn} />
-      ))}
+    <div className="space-y-10">
+      <section>
+        <h3 className="text-2xl text-foreground">Match results</h3>
+        <div className="mt-4 space-y-6">
+          {queue.data?.length === 0 && (
+            <p className="text-lg text-muted-foreground">Nothing waiting for approval.</p>
+          )}
+          {queue.data?.map((result) => (
+            <ResultCard
+              key={result.id}
+              result={result}
+              eventId={eventId}
+              currentTurn={currentTurn}
+            />
+          ))}
+        </div>
+      </section>
+
+      <section>
+        <h3 className="text-2xl text-foreground">Objective claims</h3>
+        <div className="mt-4">
+          <ClaimsQueue eventId={eventId} />
+        </div>
+      </section>
     </div>
   );
 }
+
 
 function ResultCard({
   result,
@@ -66,7 +86,9 @@ function ResultCard({
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["approvals", eventId] });
     queryClient.invalidateQueries({ queryKey: ["matches", eventId] });
+    queryClient.invalidateQueries({ queryKey: ["approval-count", eventId] });
   };
+
 
   const setOutcome = useMutation({
     mutationFn: async ({ id, outcome }: { id: string; outcome: string }) => {

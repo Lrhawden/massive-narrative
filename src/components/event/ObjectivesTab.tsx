@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PickField, visibilities } from "./EffectLibraryTab";
 import { useEventFactions, useEventPlayers } from "./hooks";
+import { claimLimitLabels, claimLimits } from "./claims";
+
 import {
   Select,
   SelectContent,
@@ -27,6 +29,7 @@ type Draft = {
   visibility: string;
   factionId: string;
   playerId: string;
+  claimLimit: string;
 };
 
 const emptyDraft: Draft = {
@@ -36,7 +39,9 @@ const emptyDraft: Draft = {
   visibility: "public",
   factionId: "",
   playerId: "",
+  claimLimit: "per_player_once",
 };
+
 
 export function ObjectivesTab({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
@@ -72,6 +77,8 @@ export function ObjectivesTab({ eventId }: { eventId: string }) {
         visibility: draft.visibility,
         assigned_faction_id: draft.factionId || null,
         assigned_player_id: draft.playerId || null,
+        claim_limit: draft.claimLimit,
+
       });
       if (error) throw error;
     },
@@ -95,6 +102,8 @@ export function ObjectivesTab({ eventId }: { eventId: string }) {
           visibility: edit.visibility,
           assigned_faction_id: edit.factionId || null,
           assigned_player_id: edit.playerId || null,
+          claim_limit: edit.claimLimit,
+
         })
         .eq("id", editingId);
       if (error) throw error;
@@ -173,6 +182,25 @@ export function ObjectivesTab({ eventId }: { eventId: string }) {
           options={visibilities}
           onChange={(visibility) => onChange({ ...value, visibility })}
         />
+        <div className="space-y-2">
+          <Label className="text-base">Who can claim it</Label>
+          <Select
+            value={value.claimLimit}
+            onValueChange={(claimLimit) => onChange({ ...value, claimLimit })}
+          >
+            <SelectTrigger className="!h-13 text-lg" aria-label="Claim limit">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {claimLimits.map((option) => (
+                <SelectItem key={option} value={option} className="text-lg">
+                  {claimLimitLabels[option]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
         <div className="space-y-2">
           <Label className="text-base">Faction (optional)</Label>
           <Select
@@ -262,7 +290,12 @@ export function ObjectivesTab({ eventId }: { eventId: string }) {
               {objective.body && (
                 <p className="mt-2 text-lg text-muted-foreground">{objective.body}</p>
               )}
-              <p className="mt-2 text-base text-muted-foreground">{objective.points} pts</p>
+              <p className="mt-2 text-base text-muted-foreground">
+                {objective.points} pts ·{" "}
+                {claimLimitLabels[(objective as { claim_limit?: string }).claim_limit ?? ""] ??
+                  "Once each"}
+              </p>
+
               <div className="mt-4 flex flex-wrap items-end gap-3">
                 <div className="w-40">
                   <PickField
@@ -284,6 +317,9 @@ export function ObjectivesTab({ eventId }: { eventId: string }) {
                       visibility: objective.visibility,
                       factionId: objective.assigned_faction_id ?? "",
                       playerId: objective.assigned_player_id ?? "",
+                      claimLimit:
+                        (objective as { claim_limit?: string }).claim_limit ?? "per_player_once",
+
                     });
                   }}
                 >

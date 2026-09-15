@@ -34,6 +34,8 @@ import { MediaTab } from "@/components/event/MediaTab";
 import { ObjectivesTab } from "@/components/event/ObjectivesTab";
 import { ScoresTab } from "@/components/event/ScoresTab";
 import { SendersTab } from "@/components/event/SendersTab";
+import { usePendingApprovalCount } from "@/components/event/claims";
+
 
 export const Route = createFileRoute("/_authenticated/events/$eventId/")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -45,6 +47,9 @@ export const Route = createFileRoute("/_authenticated/events/$eventId/")({
 function EventDetail() {
   const { eventId } = Route.useParams();
   const { tab: initialTab } = Route.useSearch();
+  const pendingCount = usePendingApprovalCount(eventId);
+
+
 
   const event = useQuery({
     queryKey: ["event", eventId],
@@ -173,7 +178,13 @@ function EventDetail() {
           </TabsTrigger>
           <TabsTrigger value="approvals" className="h-11 px-4 text-base">
             Approvals
+            {(pendingCount.data ?? 0) > 0 && (
+              <span className="text-gothic ml-2 rounded-full bg-primary px-2 py-0.5 text-sm text-primary-foreground">
+                {pendingCount.data}
+              </span>
+            )}
           </TabsTrigger>
+
           <TabsTrigger value="effects" className="h-11 px-4 text-base">
             Effects
           </TabsTrigger>

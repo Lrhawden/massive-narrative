@@ -436,11 +436,86 @@ export type Database = {
           },
         ]
       }
+      objective_claims: {
+        Row: {
+          claimed_on_turn: number
+          created_at: string
+          event_id: string
+          id: string
+          notes: string | null
+          objective_id: string
+          player_id: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          score_event_id: string | null
+          status: string
+        }
+        Insert: {
+          claimed_on_turn: number
+          created_at?: string
+          event_id: string
+          id?: string
+          notes?: string | null
+          objective_id: string
+          player_id: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          score_event_id?: string | null
+          status?: string
+        }
+        Update: {
+          claimed_on_turn?: number
+          created_at?: string
+          event_id?: string
+          id?: string
+          notes?: string | null
+          objective_id?: string
+          player_id?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          score_event_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "objective_claims_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "objective_claims_objective_id_fkey"
+            columns: ["objective_id"]
+            isOneToOne: false
+            referencedRelation: "objectives"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "objective_claims_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "objective_claims_score_event_id_fkey"
+            columns: ["score_event_id"]
+            isOneToOne: false
+            referencedRelation: "score_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       objectives: {
         Row: {
           assigned_faction_id: string | null
           assigned_player_id: string | null
           body: string | null
+          claim_limit: string
           created_at: string
           event_id: string
           id: string
@@ -454,6 +529,7 @@ export type Database = {
           assigned_faction_id?: string | null
           assigned_player_id?: string | null
           body?: string | null
+          claim_limit?: string
           created_at?: string
           event_id: string
           id?: string
@@ -467,6 +543,7 @@ export type Database = {
           assigned_faction_id?: string | null
           assigned_player_id?: string | null
           body?: string | null
+          claim_limit?: string
           created_at?: string
           event_id?: string
           id?: string
@@ -962,6 +1039,14 @@ export type Database = {
     }
     Functions: {
       advance_turn: { Args: { _event_id: string }; Returns: Json }
+      approve_objective_claim: {
+        Args: { _claim_id: string; _points?: number }
+        Returns: Json
+      }
+      claim_objective: {
+        Args: { _notes?: string; _objective_id: string }
+        Returns: string
+      }
       clone_event: {
         Args: { _name: string; _opts?: Json; _source_id: string }
         Returns: string
@@ -980,6 +1065,10 @@ export type Database = {
       my_player_event_id: { Args: never; Returns: string }
       my_player_id: { Args: never; Returns: string }
       preview_advance_turn: { Args: { _event_id: string }; Returns: Json }
+      reject_objective_claim: {
+        Args: { _claim_id: string; _note?: string }
+        Returns: undefined
+      }
       undo_turn: { Args: { _event_id: string }; Returns: Json }
     }
     Enums: {

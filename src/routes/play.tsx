@@ -122,12 +122,27 @@ function PlayerScreen() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("objectives")
-        .select("id, title, body, points, status, assigned_player_id")
+        .select("id, title, body, points, status, assigned_player_id, claim_limit")
         .order("created_at");
       if (error) throw error;
       return data;
     },
   });
+
+  // Only ever this player's own claims: RLS hides everyone else's.
+  const myClaims = useQuery({
+    queryKey: ["player-claims", playerId],
+    enabled: Boolean(playerId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("objective_claims")
+        .select("id, objective_id, status, review_note, claimed_on_turn, created_at")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
 
   const standings = useQuery({
     queryKey: ["player-standings", eventId],
@@ -352,19 +367,19 @@ function PlayerScreen() {
           <h2 className="text-2xl text-foreground">Objectives</h2>
           <div className="mt-4 space-y-3">
             {objectives.data?.map((objective) => (
-              <article key={objective.id} className="panel p-5">
-                {objective.assigned_player_id === player.id && (
-                  <p className="text-gothic text-sm text-accent">Secret mission</p>
+              <ObjectiveCard
+                key={objective.id}
+                objective={objective as any}
+                secret={objective.assigned_player_id === player.id}
+                claims={(myClaims.data ?? []).filter(
+                  (claim) => claim.objective_id === objective.id,
                 )}
-                <h3 className="mt-1 text-xl text-foreground">{objective.title}</h3>
-                {objective.body && (
-                  <p className="mt-2 text-lg text-muted-foreground">{objective.body}</p>
-                )}
-                <p className="mt-2 text-base text-muted-foreground">
-                  {objective.points} pts · {objective.status}
-                </p>
-              </article>
+                onClaimed={() => {
+                  queryClient.invalidateQueries({ queryKey: ["player-claims", playerId] });
+                }}
+              />
             ))}
+
           </div>
         </section>
       )}
@@ -540,3 +555,133 @@ function SubmitResultForm({ matchId, onDone }: { matchId: string; onDone: () => 
     </form>
   );
 }
+
+type PlayerObjective = {
+  id: string;
+  title: string;
+  body: string | null;
+  points: number;
+  status: string;
+  claim_limit?: string | null;
+};
+
+type MyClaim = {
+  id: string;
+  objective_id: string;
+  status: string;
+  review_note: string | null;
+  claimed_on_turn: number;
+};
+
+const claimLimitLine: Record<string, string> = {
+  per_player_once: "Once each",
+  per_player_repeatable: "Repeatable",
+  once_per_faction: "Once per faction",
+  once_per_event: "First only",
+};
+
+function ObjectiveCard({
+  objective,
+  secret,
+  claims,
+  onClaimed,
+}: {
+  objective: PlayerObjective;
+  secret: boolean;
+  claims: MyClaim[];
+  onClaimed: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [notes, setNotes] = useState("");
+
+  const latest = claims[0];
+  const pending = claims.some((claim) => claim.status === "pending");
+  const approved = claims.some((claim) => claim.status === "approved");
+  const limit = objective.claim_limit ?? "per_player_once";
+  const repeatable = limit === "per_player_repeatable";
+  const canClaim =
+    !pending && (repeatable || !approved) && objective.status === "open";
+
+  const claim = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc("claim_objective", {
+        _objective_id: objective.id,
+        ...(notes.trim() ? { _notes: notes.trim() } : {}),
+      });
+
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Claim sent to your DM.");
+      setNotes("");
+      setOpen(false);
+      onClaimed();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  return (
+    <article className="panel p-5">
+      {secret && <p className="text-gothic text-sm text-accent">Secret mission</p>}
+      <h3 className="mt-1 text-xl text-foreground">{objective.title}</h3>
+      {objective.body && <p className="mt-2 text-lg text-muted-foreground">{objective.body}</p>}
+      <p className="mt-2 text-base text-muted-foreground">
+        {objective.points} pts · {objective.status} ·{" "}
+        {claimLimitLine[limit] ?? "Once each"}
+      </p>
+
+      {pending && (
+        <p className="text-gothic mt-3 text-lg text-accent">Claimed — awaiting DM</p>
+      )}
+      {!pending && approved && !repeatable && (
+        <p className="text-gothic mt-3 text-lg text-accent">Claim approved</p>
+      )}
+      {!pending && latest?.status === "rejected" && (
+        <p className="mt-3 text-lg text-destructive">
+          Your DM sent this back{latest.review_note ? `: ${latest.review_note}` : "."}
+        </p>
+      )}
+
+      {canClaim && !open && (
+        <Button className="mt-4 h-13 w-full text-lg" onClick={() => setOpen(true)}>
+          Claim
+        </Button>
+      )}
+
+      {open && (
+        <form
+          className="mt-4 space-y-3 border-t border-border pt-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            claim.mutate();
+          }}
+        >
+          <Label htmlFor={`claim-${objective.id}`} className="text-base">
+            What happened (optional)
+          </Label>
+          <Textarea
+            id={`claim-${objective.id}`}
+            className="min-h-24 text-lg"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="We held the refinery to the last man"
+          />
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Button type="submit" className="h-13 flex-1 text-lg" disabled={claim.isPending}>
+              {claim.isPending ? "Sending…" : "Send claim"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-13 text-lg"
+              onClick={() => setOpen(false)}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+    </article>
+  );
+}
+

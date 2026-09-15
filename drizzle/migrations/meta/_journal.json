@@ -71,6 +71,13 @@
       "when": 1789481031971,
       "tag": "0009_campaign_pack_import_export",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1789484063865,
+      "tag": "0010_objective_claims",
+      "breakpoints": true
     }
   ]
 }
