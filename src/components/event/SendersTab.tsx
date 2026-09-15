@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2, Upload } from "lucide-react";
+import { Pencil, Plus, Trash2, Upload } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -24,12 +24,20 @@ export function SendersTab({ eventId }: { eventId: string }) {
   const media = useEventMedia(eventId);
   const factions = useEventFactions(eventId);
   const fileInput = useRef<HTMLInputElement>(null);
+  const editFileInput = useRef<HTMLInputElement>(null);
 
   const [name, setName] = useState("");
   const [title, setTitle] = useState("");
   const [accent, setAccent] = useState("#c9a227");
   const [factionId, setFactionId] = useState("");
   const [avatarId, setAvatarId] = useState<string | null>(null);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editTitle, setEditTitle] = useState("");
+  const [editAccent, setEditAccent] = useState("#c9a227");
+  const [editFactionId, setEditFactionId] = useState("");
+  const [editAvatarId, setEditAvatarId] = useState<string | null>(null);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["senders", eventId] });
@@ -42,6 +50,17 @@ export function SendersTab({ eventId }: { eventId: string }) {
       setAvatarId(row.id);
       invalidate();
       toast.success("Portrait uploaded.");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const uploadEdit = useMutation({
+    mutationFn: async (file: File) =>
+      uploadMedia(eventId, file, editName.trim() || "Sender portrait"),
+    onSuccess: (row) => {
+      setEditAvatarId(row.id);
+      invalidate();
+      toast.success("Portrait replaced.");
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -65,6 +84,30 @@ export function SendersTab({ eventId }: { eventId: string }) {
       setAvatarId(null);
       setFactionId("");
       invalidate();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const update = useMutation({
+    mutationFn: async () => {
+      if (!editingId) return;
+      if (!editName.trim()) throw new Error("Give the sender a name.");
+      const { error } = await supabase
+        .from("senders")
+        .update({
+          name: editName.trim(),
+          title: editTitle.trim() || null,
+          accent_colour: editAccent,
+          faction_id: editFactionId || null,
+          avatar_media_id: editAvatarId,
+        })
+        .eq("id", editingId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setEditingId(null);
+      invalidate();
+      toast.success("Sender updated.");
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -183,21 +226,132 @@ export function SendersTab({ eventId }: { eventId: string }) {
         {(senders.data?.length ?? 0) === 0 && (
           <li className="text-lg text-muted-foreground">No senders yet.</li>
         )}
-        {senders.data?.map((sender) => (
-          <li key={sender.id} className="panel flex items-center gap-4 p-4">
-            <div className="min-w-0 flex-1">
-              <SenderBadge sender={sender} avatar={avatarFor(sender.avatar_media_id)} />
-            </div>
-            <Button
-              variant="ghost"
-              className="h-12 text-destructive"
-              onClick={() => remove.mutate(sender.id)}
-              aria-label={`Remove ${sender.name}`}
-            >
-              <Trash2 className="size-5" aria-hidden />
-            </Button>
-          </li>
-        ))}
+        {senders.data?.map((sender) =>
+          editingId === sender.id ? (
+            <li key={sender.id} className="panel space-y-4 p-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label className="text-base">Name</Label>
+                  <Input
+                    className="h-13 text-lg"
+                    aria-label="Sender name"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-base">Title</Label>
+                  <Input
+                    className="h-13 text-lg"
+                    aria-label="Sender title"
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-base">Faction (optional)</Label>
+                  <Select value={editFactionId} onValueChange={setEditFactionId}>
+                    <SelectTrigger className="!h-13 text-lg" aria-label="Edit sender faction">
+                      <SelectValue placeholder="No faction" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {factions.data?.map((faction) => (
+                        <SelectItem key={faction.id} value={faction.id} className="text-lg">
+                          {faction.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-base">Accent colour</Label>
+                  <input
+                    type="color"
+                    aria-label="Edit accent colour"
+                    value={editAccent}
+                    onChange={(e) => setEditAccent(e.target.value)}
+                    className="h-13 w-20 cursor-pointer rounded-md border border-input bg-card"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-13 text-lg"
+                  disabled={uploadEdit.isPending}
+                  onClick={() => editFileInput.current?.click()}
+                >
+                  <Upload className="mr-2 size-5" aria-hidden />
+                  {uploadEdit.isPending ? "Uploading…" : "Replace portrait"}
+                </Button>
+                <input
+                  ref={editFileInput}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) uploadEdit.mutate(file);
+                    e.target.value = "";
+                  }}
+                />
+                {editAvatarId && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-13 text-lg"
+                    onClick={() => setEditAvatarId(null)}
+                  >
+                    Clear portrait
+                  </Button>
+                )}
+              </div>
+
+              <div className="flex gap-3">
+                <Button className="h-13 text-lg" onClick={() => update.mutate()}>
+                  Save
+                </Button>
+                <Button
+                  variant="outline"
+                  className="h-13 text-lg"
+                  onClick={() => setEditingId(null)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </li>
+          ) : (
+            <li key={sender.id} className="panel flex items-center gap-4 p-4">
+              <div className="min-w-0 flex-1">
+                <SenderBadge sender={sender} avatar={avatarFor(sender.avatar_media_id)} />
+              </div>
+              <Button
+                variant="outline"
+                className="h-12 text-base"
+                onClick={() => {
+                  setEditingId(sender.id);
+                  setEditName(sender.name);
+                  setEditTitle(sender.title ?? "");
+                  setEditAccent(sender.accent_colour);
+                  setEditFactionId(sender.faction_id ?? "");
+                  setEditAvatarId(sender.avatar_media_id);
+                }}
+              >
+                <Pencil className="mr-2 size-4" aria-hidden /> Edit
+              </Button>
+              <Button
+                variant="ghost"
+                className="h-12 text-destructive"
+                onClick={() => remove.mutate(sender.id)}
+                aria-label={`Remove ${sender.name}`}
+              >
+                <Trash2 className="size-5" aria-hidden />
+              </Button>
+            </li>
+          ),
+        )}
       </ul>
     </div>
   );
