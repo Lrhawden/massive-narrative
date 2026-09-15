@@ -756,6 +756,11 @@ function MatchesTab({ eventId }: { eventId: string }) {
   const [systemId, setSystemId] = useState<string>("");
   const [matchName, setMatchName] = useState("");
   const [mission, setMission] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editMission, setEditMission] = useState("");
+  const [editStatus, setEditStatus] = useState("pending");
+
 
   const activeSystem = systemId || systems.data?.[0]?.id || "";
 
@@ -822,6 +827,41 @@ function MatchesTab({ eventId }: { eventId: string }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["matches", eventId, activeSystem] }),
     onError: (error: Error) => toast.error(error.message),
   });
+
+  const updateMatch = useMutation({
+    mutationFn: async () => {
+      if (!editingId) return;
+      if (!editName.trim()) throw new Error("Give the match a name.");
+      const { error } = await supabase
+        .from("matches")
+        .update({
+          name: editName.trim(),
+          mission: editMission.trim() || null,
+          status: editStatus,
+        })
+        .eq("id", editingId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setEditingId(null);
+      queryClient.invalidateQueries({ queryKey: ["matches", eventId, activeSystem] });
+      toast.success("Match updated.");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const updateParticipant = useMutation({
+    mutationFn: async (vars: { id: string; role: string }) => {
+      const { error } = await supabase
+        .from("match_participants")
+        .update({ role: vars.role })
+        .eq("id", vars.id);
+      if (error) throw error;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["matches", eventId, activeSystem] }),
+    onError: (error: Error) => toast.error(error.message),
+  });
+
 
   if (systems.data?.length === 0) {
     return (
