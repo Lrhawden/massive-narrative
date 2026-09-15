@@ -90,7 +90,7 @@ function PlayerScreen() {
         supabase
           .from("posts")
           .select(
-            "id, title, body, target_type, sent_at, created_at, senders(name, title, accent_colour, avatar:media(storage_path, alt_text)), post_media(position, media(*))",
+            "id, title, body, target_type, sent_at, created_at, reveal_mode, reveal_delay_ms, hero:media!posts_hero_media_id_fkey(*), senders(name, title, accent_colour, avatar:media(storage_path, alt_text)), post_media(position, media(*))",
           )
           .eq("status", "sent")
           .order("sent_at", { ascending: false, nullsFirst: false }),
@@ -315,9 +315,13 @@ function PlayerScreen() {
                 </div>
               )}
               <h3 className="mt-2 text-xl text-foreground">{post.title}</h3>
-              {post.body && (
-                <DispatchBody text={post.body} className="mt-3 text-lg text-muted-foreground" />
-              )}
+              <DispatchReveal
+                hero={((post as any).hero ?? null) as any}
+                body={post.body}
+                revealMode={(post as any).reveal_mode ?? "instant"}
+                revealDelayMs={(post as any).reveal_delay_ms ?? 2500}
+                bodyClassName="mt-3 text-lg text-muted-foreground"
+              />
               <MediaAttachments
                 items={[...((post as any).post_media ?? [])]
                   .sort((a: any, b: any) => a.position - b.position)
