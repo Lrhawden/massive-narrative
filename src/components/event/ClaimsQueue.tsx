@@ -139,7 +139,7 @@ function ClaimCard({ claim, onDone }: { claim: ClaimRow; onDone: () => void }) {
       const amended = Number(points);
       const { error } = await supabase.rpc("approve_objective_claim", {
         _claim_id: claim.id,
-        _points: Number.isFinite(amended) ? amended : null,
+        _points: Number.isFinite(amended) ? amended : undefined,
       });
       if (error) throw error;
     },
@@ -154,7 +154,7 @@ function ClaimCard({ claim, onDone }: { claim: ClaimRow; onDone: () => void }) {
     mutationFn: async () => {
       const { error } = await supabase.rpc("reject_objective_claim", {
         _claim_id: claim.id,
-        _note: note.trim() || null,
+        _note: note.trim() || undefined,
       });
       if (error) throw error;
     },
