@@ -29,8 +29,10 @@ import { ApprovalsTab } from "@/components/event/ApprovalsTab";
 import { DashboardTab } from "@/components/event/DashboardTab";
 import { EffectsTab } from "@/components/event/EffectsTab";
 import { EffectLibraryTab } from "@/components/event/EffectLibraryTab";
+import { MediaTab } from "@/components/event/MediaTab";
 import { ObjectivesTab } from "@/components/event/ObjectivesTab";
 import { ScoresTab } from "@/components/event/ScoresTab";
+import { SendersTab } from "@/components/event/SendersTab";
 
 export const Route = createFileRoute("/_authenticated/events/$eventId/")({
   component: EventDetail,
@@ -100,6 +102,12 @@ function EventDetail() {
           <TabsTrigger value="scores" className="h-11 px-4 text-base">
             Scores
           </TabsTrigger>
+          <TabsTrigger value="senders" className="h-11 px-4 text-base">
+            Senders
+          </TabsTrigger>
+          <TabsTrigger value="media" className="h-11 px-4 text-base">
+            Media
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="dashboard" className="mt-6">
@@ -135,6 +143,12 @@ function EventDetail() {
         </TabsContent>
         <TabsContent value="scores" className="mt-6">
           <ScoresTab eventId={eventId} currentTurn={currentTurn} />
+        </TabsContent>
+        <TabsContent value="senders" className="mt-6">
+          <SendersTab eventId={eventId} />
+        </TabsContent>
+        <TabsContent value="media" className="mt-6">
+          <MediaTab eventId={eventId} />
         </TabsContent>
       </Tabs>
     </main>

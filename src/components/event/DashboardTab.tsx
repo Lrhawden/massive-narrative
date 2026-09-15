@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { TurnControl } from "./TurnControl";
 import { PostComposer } from "./PostComposer";
 import { DispatchBody } from "./DispatchBody";
+import { MediaAttachments } from "./MediaAttachments";
+import { SenderBadge } from "./SenderBadge";
 import { useEventFactions } from "./hooks";
 
 export function DashboardTab({
@@ -87,7 +89,9 @@ export function DashboardTab({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("posts")
-        .select("*")
+        .select(
+          "*, senders(name, title, accent_colour, avatar:media(storage_path, alt_text)), post_media(position, media(*))",
+        )
         .eq("event_id", eventId)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -236,10 +240,21 @@ export function DashboardTab({
               <p className="text-gothic text-sm text-muted-foreground">
                 {post.target_type === "all" ? "Everyone" : post.target_type}
               </p>
+              {post.senders && (
+                <div className="mt-2">
+                  <SenderBadge sender={post.senders} avatar={post.senders.avatar} />
+                </div>
+              )}
               <h3 className="mt-1 text-lg text-foreground">{post.title}</h3>
               {post.body && (
                 <DispatchBody text={post.body} className="mt-2 text-base text-muted-foreground" />
               )}
+              <MediaAttachments
+                items={[...(post.post_media ?? [])]
+                  .sort((a: any, b: any) => a.position - b.position)
+                  .map((row: any) => row.media)
+                  .filter(Boolean)}
+              />
             </li>
           ))}
         </ul>
