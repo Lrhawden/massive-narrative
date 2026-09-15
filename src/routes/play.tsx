@@ -122,12 +122,27 @@ function PlayerScreen() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("objectives")
-        .select("id, title, body, points, status, assigned_player_id")
+        .select("id, title, body, points, status, assigned_player_id, claim_limit")
         .order("created_at");
       if (error) throw error;
       return data;
     },
   });
+
+  // Only ever this player's own claims: RLS hides everyone else's.
+  const myClaims = useQuery({
+    queryKey: ["player-claims", playerId],
+    enabled: Boolean(playerId),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("objective_claims")
+        .select("id, objective_id, status, review_note, claimed_on_turn, created_at")
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
 
   const standings = useQuery({
     queryKey: ["player-standings", eventId],
