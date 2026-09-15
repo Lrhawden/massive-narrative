@@ -27,6 +27,7 @@ type Draft = {
   visibility: string;
   factionId: string;
   playerId: string;
+  claimLimit: string;
 };
 
 const emptyDraft: Draft = {
@@ -36,7 +37,9 @@ const emptyDraft: Draft = {
   visibility: "public",
   factionId: "",
   playerId: "",
+  claimLimit: "per_player_once",
 };
+
 
 export function ObjectivesTab({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
@@ -72,6 +75,8 @@ export function ObjectivesTab({ eventId }: { eventId: string }) {
         visibility: draft.visibility,
         assigned_faction_id: draft.factionId || null,
         assigned_player_id: draft.playerId || null,
+        claim_limit: draft.claimLimit,
+
       });
       if (error) throw error;
     },
@@ -95,6 +100,8 @@ export function ObjectivesTab({ eventId }: { eventId: string }) {
           visibility: edit.visibility,
           assigned_faction_id: edit.factionId || null,
           assigned_player_id: edit.playerId || null,
+          claim_limit: edit.claimLimit,
+
         })
         .eq("id", editingId);
       if (error) throw error;
