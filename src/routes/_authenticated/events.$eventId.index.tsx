@@ -383,6 +383,12 @@ function PlayersTab({ eventId }: { eventId: string }) {
   const factions = useFactions(eventId);
   const [name, setName] = useState("");
   const [factionId, setFactionId] = useState<string>("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editFactionId, setEditFactionId] = useState("");
+  const [editCode, setEditCode] = useState("");
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["players", eventId] });
 
   const add = useMutation({
     mutationFn: async () => {
@@ -400,9 +406,36 @@ function PlayersTab({ eventId }: { eventId: string }) {
     },
     onSuccess: () => {
       setName("");
-      queryClient.invalidateQueries({ queryKey: ["players", eventId] });
+      invalidate();
     },
     onError: (error: Error) => toast.error(error.message),
+  });
+
+  const update = useMutation({
+    mutationFn: async () => {
+      if (!editingId) return;
+      if (!editName.trim()) throw new Error("Give the player a name.");
+      const code = editCode.trim().toUpperCase();
+      if (code.length !== 6) throw new Error("Codes must be 6 characters.");
+      const { error } = await supabase
+        .from("players")
+        .update({
+          display_name: editName.trim(),
+          faction_id: editFactionId || null,
+          login_code: code,
+        })
+        .eq("id", editingId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setEditingId(null);
+      invalidate();
+      toast.success("Player updated.");
+    },
+    onError: (error: Error) =>
+      toast.error(
+        error.message.includes("duplicate") ? "That code is already in use." : error.message,
+      ),
   });
 
   const remove = useMutation({
@@ -410,7 +443,7 @@ function PlayersTab({ eventId }: { eventId: string }) {
       const { error } = await supabase.from("players").delete().eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["players", eventId] }),
+    onSuccess: invalidate,
     onError: (error: Error) => toast.error(error.message),
   });
 
@@ -486,34 +519,99 @@ function PlayersTab({ eventId }: { eventId: string }) {
                 </TableCell>
               </TableRow>
             )}
-            {players.data?.map((player) => (
-              <TableRow key={player.id}>
-                <TableCell className="text-lg text-foreground">{player.display_name}</TableCell>
-                <TableCell className="text-lg" style={{ color: player.factions?.colour }}>
-                  {player.factions?.name ?? "—"}
-                </TableCell>
-                <TableCell className="code-slab text-xl text-foreground">
-                  {player.login_code}
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    variant="ghost"
-                    size="lg"
-                    className="h-12 text-destructive"
-                    onClick={() => remove.mutate(player.id)}
-                    aria-label={`Remove ${player.display_name}`}
-                  >
-                    <Trash2 className="size-5" aria-hidden />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
+            {players.data?.map((player) =>
+              editingId === player.id ? (
+                <TableRow key={player.id}>
+                  <TableCell>
+                    <Input
+                      className="h-12 text-lg"
+                      aria-label="Player name"
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Select value={editFactionId} onValueChange={setEditFactionId}>
+                      <SelectTrigger className="!h-12 text-lg" aria-label="Player faction">
+                        <SelectValue placeholder="No faction" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {factions.data?.map((faction) => (
+                          <SelectItem key={faction.id} value={faction.id} className="text-lg">
+                            {faction.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell>
+                    <Input
+                      className="code-slab h-12 text-lg uppercase"
+                      aria-label="Login code"
+                      maxLength={6}
+                      value={editCode}
+                      onChange={(e) => setEditCode(e.target.value.toUpperCase())}
+                    />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-2">
+                      <Button className="h-12 text-base" onClick={() => update.mutate()}>
+                        Save
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="h-12 text-base"
+                        onClick={() => setEditingId(null)}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                <TableRow key={player.id}>
+                  <TableCell className="text-lg text-foreground">{player.display_name}</TableCell>
+                  <TableCell className="text-lg" style={{ color: player.factions?.colour }}>
+                    {player.factions?.name ?? "—"}
+                  </TableCell>
+                  <TableCell className="code-slab text-xl text-foreground">
+                    {player.login_code}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        variant="outline"
+                        className="h-12 text-base"
+                        onClick={() => {
+                          setEditingId(player.id);
+                          setEditName(player.display_name);
+                          setEditFactionId(player.faction_id ?? "");
+                          setEditCode(player.login_code);
+                        }}
+                      >
+                        <Pencil className="mr-2 size-4" aria-hidden /> Edit
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="lg"
+                        className="h-12 text-destructive"
+                        onClick={() => remove.mutate(player.id)}
+                        aria-label={`Remove ${player.display_name}`}
+                      >
+                        <Trash2 className="size-5" aria-hidden />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ),
+            )}
           </TableBody>
         </Table>
       </div>
     </div>
   );
 }
+
 
 function SystemsTab({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
