@@ -1,16 +1,22 @@
 import { useEffect, useState } from "react";
 
 import { DispatchBody } from "./DispatchBody";
-import { useMediaUrls, type MediaRow } from "./media";
+import { isPlaceholder, useMediaUrls, type MediaRow } from "./media";
 
 /** Renders the single hero item on a dispatch: the still, gif, video or vox clip. */
 export function HeroMedia({ item, className = "" }: { item: MediaRow; className?: string }) {
   const urls = useMediaUrls([item.storage_path]);
-  const src = urls.data?.[item.storage_path];
+  const placeholder = isPlaceholder(item);
+  const src = !placeholder && item.storage_path ? urls.data?.[item.storage_path] : undefined;
 
   return (
     <figure className={`overflow-hidden rounded-lg border border-border ${className}`}>
-      {!src && (
+      {placeholder && (
+        <div className="dispatch px-3 py-5 text-base text-muted-foreground">
+          {item.alt_text ?? item.caption ?? `[${item.kind} to come]`}
+        </div>
+      )}
+      {!placeholder && !src && (
         <div className="flex h-40 items-center justify-center text-base text-muted-foreground">
           Loading transmission…
         </div>
