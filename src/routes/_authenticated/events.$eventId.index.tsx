@@ -931,23 +931,87 @@ function MatchesTab({ eventId }: { eventId: string }) {
         )}
         {matches.data?.map((match) => (
           <article key={match.id} className="panel p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="text-xl text-foreground">{match.name}</h3>
-                <p className="text-base text-muted-foreground">
-                  {match.mission || "No mission set"} · {match.status}
-                </p>
+            {editingId === match.id ? (
+              <div className="space-y-3">
+                <div className="space-y-2">
+                  <Label className="text-base">Match name</Label>
+                  <Input
+                    className="h-13 text-lg"
+                    aria-label="Match name"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-base">Mission</Label>
+                  <Input
+                    className="h-13 text-lg"
+                    aria-label="Mission"
+                    value={editMission}
+                    onChange={(e) => setEditMission(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-base">Status</Label>
+                  <Select value={editStatus} onValueChange={setEditStatus}>
+                    <SelectTrigger className="!h-13 text-lg" aria-label="Match status">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {["pending", "submitted", "approved", "rejected"].map((option) => (
+                        <SelectItem key={option} value={option} className="text-lg capitalize">
+                          {option}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex gap-3">
+                  <Button className="h-13 text-lg" onClick={() => updateMatch.mutate()}>
+                    Save
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="h-13 text-lg"
+                    onClick={() => setEditingId(null)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
               </div>
-              <Button
-                variant="ghost"
-                size="lg"
-                className="h-12 text-destructive"
-                onClick={() => removeMatch.mutate(match.id)}
-                aria-label={`Remove ${match.name}`}
-              >
-                <Trash2 className="size-5" aria-hidden />
-              </Button>
-            </div>
+            ) : (
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-xl text-foreground">{match.name}</h3>
+                  <p className="text-base text-muted-foreground">
+                    {match.mission || "No mission set"} · {match.status}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    className="h-12 text-base"
+                    onClick={() => {
+                      setEditingId(match.id);
+                      setEditName(match.name);
+                      setEditMission(match.mission ?? "");
+                      setEditStatus(match.status);
+                    }}
+                  >
+                    <Pencil className="mr-2 size-4" aria-hidden /> Edit
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="lg"
+                    className="h-12 text-destructive"
+                    onClick={() => removeMatch.mutate(match.id)}
+                    aria-label={`Remove ${match.name}`}
+                  >
+                    <Trash2 className="size-5" aria-hidden />
+                  </Button>
+                </div>
+              </div>
+            )}
 
             <ul className="mt-4 space-y-2">
               {match.match_participants?.map((participant) => {
@@ -960,9 +1024,27 @@ function MatchesTab({ eventId }: { eventId: string }) {
                     <span className="flex-1 text-lg text-foreground">
                       {player?.display_name ?? "Player"}
                     </span>
-                    <span className="text-base capitalize text-muted-foreground">
-                      {participant.role}
-                    </span>
+                    <Select
+                      value={participant.role}
+                      onValueChange={(role) =>
+                        updateParticipant.mutate({ id: participant.id, role })
+                      }
+                    >
+                      <SelectTrigger
+                        className="!h-11 w-36 text-base"
+                        aria-label={`Role for ${player?.display_name ?? "player"}`}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {["attacker", "defender", "player"].map((option) => (
+                          <SelectItem key={option} value={option} className="text-lg capitalize">
+                            {option}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+
                     <Button
                       variant="ghost"
                       size="sm"
