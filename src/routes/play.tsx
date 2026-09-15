@@ -25,12 +25,12 @@ export const Route = createFileRoute("/play")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "My Campaign — Grand Narrative" },
+      { title: "My Campaign — Massive Narrative" },
       {
         name: "description",
         content: "Your faction, your dispatches, live effects and every match you are fighting.",
       },
-      { property: "og:title", content: "My Campaign — Grand Narrative" },
+      { property: "og:title", content: "My Campaign — Massive Narrative" },
       {
         property: "og:description",
         content: "Your dispatches, the effects in play and your matches this turn.",

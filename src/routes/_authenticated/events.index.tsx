@@ -76,7 +76,7 @@ function EventsPage() {
     <main className="mx-auto w-full max-w-3xl px-5 py-10">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-gothic text-sm text-accent">Grand Narrative</p>
+          <p className="text-gothic text-sm text-accent">Massive Narrative</p>
           <h1 className="text-3xl text-foreground">Events</h1>
         </div>
         <Button variant="outline" size="lg" onClick={signOut} className="h-12">
