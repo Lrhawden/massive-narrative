@@ -8,8 +8,8 @@ export function SenderBadge({
   sender: Pick<SenderRow, "name" | "title" | "accent_colour">;
   avatar?: Pick<MediaRow, "storage_path" | "alt_text"> | null;
 }) {
-  const urls = useMediaUrls(avatar ? [avatar.storage_path] : []);
-  const src = avatar ? urls.data?.[avatar.storage_path] : undefined;
+  const urls = useMediaUrls(avatar?.storage_path ? [avatar.storage_path] : []);
+  const src = avatar?.storage_path ? urls.data?.[avatar.storage_path] : undefined;
 
   return (
     <div className="flex items-center gap-3">
