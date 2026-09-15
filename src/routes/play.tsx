@@ -606,8 +606,9 @@ function ObjectiveCard({
     mutationFn: async () => {
       const { error } = await supabase.rpc("claim_objective", {
         _objective_id: objective.id,
-        _notes: notes.trim() || null,
+        ...(notes.trim() ? { _notes: notes.trim() } : {}),
       });
+
       if (error) throw error;
     },
     onSuccess: () => {
