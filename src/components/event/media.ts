@@ -6,7 +6,9 @@ export const MEDIA_BUCKET = "campaign-media";
 export type MediaRow = {
   id: string;
   event_id: string;
-  storage_path: string;
+  storage_path: string | null;
+  ref?: string | null;
+  pending_upload?: boolean;
   kind: string;
   mime_type: string | null;
   width: number | null;
@@ -105,8 +107,39 @@ export async function uploadMedia(eventId: string, file: File, alt?: string) {
 }
 
 export async function deleteMedia(row: MediaRow) {
-  await supabase.storage.from(MEDIA_BUCKET).remove([row.storage_path]);
+  if (row.storage_path) await supabase.storage.from(MEDIA_BUCKET).remove([row.storage_path]);
   const { error } = await supabase.from("media").delete().eq("id", row.id);
+  if (error) throw error;
+}
+
+/** True when the row came from an imported pack and still has no file. */
+export function isPlaceholder(row: MediaRow) {
+  return Boolean(row.pending_upload) || !row.storage_path;
+}
+
+/** Attaches a file to an existing placeholder row instead of creating a new one. */
+export async function attachFileToMedia(row: MediaRow, file: File) {
+  const kind = kindFor(file);
+  const details = await probe(file, kind);
+  const extension = file.name.includes(".") ? file.name.split(".").pop() : "bin";
+  const path = `${row.event_id}/${crypto.randomUUID()}.${extension}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from(MEDIA_BUCKET)
+    .upload(path, file, file.type ? { contentType: file.type } : undefined);
+  if (uploadError) throw uploadError;
+
+  const { error } = await supabase
+    .from("media")
+    .update({
+      storage_path: path,
+      pending_upload: false,
+      kind,
+      mime_type: file.type || null,
+      file_size: file.size,
+      ...details,
+    })
+    .eq("id", row.id);
   if (error) throw error;
 }
 
@@ -143,8 +176,8 @@ export function useEventSenders(eventId: string | undefined) {
 }
 
 /** Signed URLs for private media, keyed by storage path. */
-export function useMediaUrls(paths: string[]) {
-  const key = [...new Set(paths)].sort();
+export function useMediaUrls(paths: (string | null)[]) {
+  const key = [...new Set(paths.filter((path): path is string => Boolean(path)))].sort();
   return useQuery({
     queryKey: ["media-urls", key],
     enabled: key.length > 0,

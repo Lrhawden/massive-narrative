@@ -8,7 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MediaAttachments } from "./MediaAttachments";
-import { deleteMedia, uploadMedia, useEventMedia, type MediaRow } from "./media";
+import {
+  attachFileToMedia,
+  deleteMedia,
+  isPlaceholder,
+  uploadMedia,
+  useEventMedia,
+  type MediaRow,
+} from "./media";
 
 export function MediaTab({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
@@ -67,9 +74,11 @@ export function MediaTab({ eventId }: { eventId: string }) {
         {(media.data?.length ?? 0) === 0 && (
           <li className="text-lg text-muted-foreground">Nothing uploaded yet.</li>
         )}
-        {media.data?.map((row) => (
-          <MediaCard key={row.id} row={row} onRemove={() => remove.mutate(row)} />
-        ))}
+        {[...(media.data ?? [])]
+          .sort((a, b) => Number(isPlaceholder(b)) - Number(isPlaceholder(a)))
+          .map((row) => (
+            <MediaCard key={row.id} row={row} onRemove={() => remove.mutate(row)} />
+          ))}
       </ul>
     </div>
   );
@@ -79,6 +88,18 @@ function MediaCard({ row, onRemove }: { row: MediaRow; onRemove: () => void }) {
   const queryClient = useQueryClient();
   const [caption, setCaption] = useState(row.caption ?? "");
   const [alt, setAlt] = useState(row.alt_text ?? "");
+  const attachInput = useRef<HTMLInputElement>(null);
+  const placeholder = isPlaceholder(row);
+
+  const attach = useMutation({
+    mutationFn: (file: File) => attachFileToMedia(row, file),
+    onSuccess: () => {
+      toast.success("File attached.");
+      queryClient.invalidateQueries({ queryKey: ["media", row.event_id] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
 
   const save = useMutation({
     mutationFn: async () => {
@@ -99,10 +120,35 @@ function MediaCard({ row, onRemove }: { row: MediaRow; onRemove: () => void }) {
     <li className="panel p-5">
       <p className="text-gothic text-sm text-accent capitalize">
         {row.kind}
+        {row.ref ? ` · ${row.ref}` : ""}
         {row.width && row.height ? ` · ${row.width}×${row.height}` : ""}
         {row.duration_ms ? ` · ${Math.round(row.duration_ms / 1000)}s` : ""}
+        {placeholder ? " · awaiting file" : ""}
       </p>
       <MediaAttachments items={[{ ...row, caption: null }]} />
+      {placeholder && (
+        <>
+          <Button
+            className="mt-4 h-12 w-full text-base sm:w-auto"
+            disabled={attach.isPending}
+            onClick={() => attachInput.current?.click()}
+          >
+            <Upload className="mr-2 size-5" aria-hidden />
+            {attach.isPending ? "Uploading…" : "Upload file"}
+          </Button>
+          <input
+            ref={attachInput}
+            type="file"
+            accept="image/*,video/*,audio/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) attach.mutate(file);
+            }}
+          />
+        </>
+      )}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="space-y-2">
           <Label className="text-base" htmlFor={`cap-${row.id}`}>
