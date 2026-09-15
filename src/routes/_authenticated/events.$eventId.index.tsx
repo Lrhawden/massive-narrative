@@ -617,6 +617,9 @@ function SystemsTab({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
   const systems = useSystems(eventId);
   const [name, setName] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+
 
   const add = useMutation({
     mutationFn: async () => {
