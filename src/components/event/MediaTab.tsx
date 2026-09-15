@@ -88,6 +88,18 @@ function MediaCard({ row, onRemove }: { row: MediaRow; onRemove: () => void }) {
   const queryClient = useQueryClient();
   const [caption, setCaption] = useState(row.caption ?? "");
   const [alt, setAlt] = useState(row.alt_text ?? "");
+  const attachInput = useRef<HTMLInputElement>(null);
+  const placeholder = isPlaceholder(row);
+
+  const attach = useMutation({
+    mutationFn: (file: File) => attachFileToMedia(row, file),
+    onSuccess: () => {
+      toast.success("File attached.");
+      queryClient.invalidateQueries({ queryKey: ["media", row.event_id] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
 
   const save = useMutation({
     mutationFn: async () => {
