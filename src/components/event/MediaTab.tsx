@@ -8,7 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MediaAttachments } from "./MediaAttachments";
-import { deleteMedia, uploadMedia, useEventMedia, type MediaRow } from "./media";
+import {
+  attachFileToMedia,
+  deleteMedia,
+  isPlaceholder,
+  uploadMedia,
+  useEventMedia,
+  type MediaRow,
+} from "./media";
 
 export function MediaTab({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
