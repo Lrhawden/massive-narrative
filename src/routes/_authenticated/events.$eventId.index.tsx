@@ -29,6 +29,7 @@ import { ApprovalsTab } from "@/components/event/ApprovalsTab";
 import { DashboardTab } from "@/components/event/DashboardTab";
 import { EffectsTab } from "@/components/event/EffectsTab";
 import { EffectLibraryTab } from "@/components/event/EffectLibraryTab";
+import { ImportExportTab } from "@/components/event/ImportExportTab";
 import { MediaTab } from "@/components/event/MediaTab";
 import { ObjectivesTab } from "@/components/event/ObjectivesTab";
 import { ScoresTab } from "@/components/event/ScoresTab";
@@ -112,6 +113,9 @@ function EventDetail() {
           <TabsTrigger value="media" className="h-11 px-4 text-base">
             Media
           </TabsTrigger>
+          <TabsTrigger value="pack" className="h-11 px-4 text-base">
+            Import / Export
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="dashboard" className="mt-6">
@@ -153,6 +157,9 @@ function EventDetail() {
         </TabsContent>
         <TabsContent value="media" className="mt-6">
           <MediaTab eventId={eventId} />
+        </TabsContent>
+        <TabsContent value="pack" className="mt-6">
+          <ImportExportTab eventId={eventId} eventName={event.data?.name ?? "campaign"} />
         </TabsContent>
       </Tabs>
     </main>
