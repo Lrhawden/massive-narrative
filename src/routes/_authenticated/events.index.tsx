@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CloneEvent } from "@/components/event/CloneEvent";
+import { DeleteEventButton } from "@/components/event/DeleteEventButton";
 
 export const Route = createFileRoute("/_authenticated/events/")({
   component: EventsPage,
@@ -18,12 +19,14 @@ function EventsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
+  const [userId, setUserId] = useState<string | null>(null);
 
   const events = useQuery({
     queryKey: ["events"],
     queryFn: async () => {
       const { data: userData } = await supabase.auth.getUser();
       const user = userData.user;
+      setUserId(user?.id ?? null);
       if (user) {
         await supabase
           .from("profiles")
@@ -34,7 +37,7 @@ function EventsPage() {
       }
       const { data, error } = await supabase
         .from("events")
-        .select("id, name, status, current_turn, created_at")
+        .select("id, name, status, current_turn, created_at, created_by")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
@@ -120,18 +123,22 @@ function EventsPage() {
           <p className="text-muted-foreground">No events yet. Create your first campaign above.</p>
         )}
         {events.data?.map((event) => (
-          <Link
-            key={event.id}
-            to="/events/$eventId"
-            params={{ eventId: event.id }}
-            search={{ tab: undefined }}
-            className="panel block p-5 transition-colors hover:border-accent"
-          >
-            <h3 className="text-xl text-foreground">{event.name}</h3>
-            <p className="mt-1 text-base text-muted-foreground">
-              {event.status} · turn {event.current_turn}
-            </p>
-          </Link>
+          <article key={event.id} className="panel flex items-center gap-2 p-2 transition-colors hover:border-accent">
+            <Link
+              to="/events/$eventId"
+              params={{ eventId: event.id }}
+              search={{ tab: undefined }}
+              className="min-w-0 flex-1 px-3 py-3"
+            >
+              <h3 className="truncate text-xl text-foreground">{event.name}</h3>
+              <p className="mt-1 text-base text-muted-foreground">
+                {event.status} · turn {event.current_turn}
+              </p>
+            </Link>
+            {event.created_by === userId && (
+              <DeleteEventButton eventId={event.id} eventName={event.name} />
+            )}
+          </article>
         ))}
       </section>
     </main>
