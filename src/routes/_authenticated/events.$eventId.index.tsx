@@ -217,6 +217,11 @@ function FactionsTab({ eventId }: { eventId: string }) {
   const factions = useFactions(eventId);
   const [name, setName] = useState("");
   const [colour, setColour] = useState("#8b1e1e");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editColour, setEditColour] = useState("#8b1e1e");
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["factions", eventId] });
 
   const add = useMutation({
     mutationFn: async () => {
@@ -227,7 +232,26 @@ function FactionsTab({ eventId }: { eventId: string }) {
     },
     onSuccess: () => {
       setName("");
-      queryClient.invalidateQueries({ queryKey: ["factions", eventId] });
+      invalidate();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const update = useMutation({
+    mutationFn: async () => {
+      if (!editingId) return;
+      if (!editName.trim()) throw new Error("Give the faction a name.");
+      const { error } = await supabase
+        .from("factions")
+        .update({ name: editName.trim(), colour: editColour })
+        .eq("id", editingId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setEditingId(null);
+      invalidate();
+      queryClient.invalidateQueries({ queryKey: ["players", eventId] });
+      toast.success("Faction updated.");
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -237,7 +261,7 @@ function FactionsTab({ eventId }: { eventId: string }) {
       const { error } = await supabase.from("factions").delete().eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["factions", eventId] }),
+    onSuccess: invalidate,
     onError: (error: Error) => toast.error(error.message),
   });
 
@@ -283,29 +307,75 @@ function FactionsTab({ eventId }: { eventId: string }) {
         {factions.data?.length === 0 && (
           <li className="text-lg text-muted-foreground">No factions yet.</li>
         )}
-        {factions.data?.map((faction) => (
-          <li key={faction.id} className="panel flex items-center gap-4 p-4">
-            <span
-              className="size-8 shrink-0 rounded-full border border-border"
-              style={{ backgroundColor: faction.colour }}
-              aria-hidden
-            />
-            <span className="flex-1 text-lg text-foreground">{faction.name}</span>
-            <Button
-              variant="ghost"
-              size="lg"
-              className="h-12 text-destructive"
-              onClick={() => remove.mutate(faction.id)}
-              aria-label={`Remove ${faction.name}`}
-            >
-              <Trash2 className="size-5" aria-hidden />
-            </Button>
-          </li>
-        ))}
+        {factions.data?.map((faction) =>
+          editingId === faction.id ? (
+            <li key={faction.id} className="panel flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
+              <div className="flex-1 space-y-2">
+                <Label className="text-base">Faction name</Label>
+                <Input
+                  className="h-13 text-lg"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  aria-label="Faction name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-base">Colour</Label>
+                <input
+                  type="color"
+                  aria-label="Faction colour"
+                  value={editColour}
+                  onChange={(e) => setEditColour(e.target.value)}
+                  className="h-13 w-20 cursor-pointer rounded-md border border-input bg-card"
+                />
+              </div>
+              <Button className="h-13 text-lg" onClick={() => update.mutate()}>
+                Save
+              </Button>
+              <Button
+                variant="outline"
+                className="h-13 text-lg"
+                onClick={() => setEditingId(null)}
+              >
+                Cancel
+              </Button>
+            </li>
+          ) : (
+            <li key={faction.id} className="panel flex items-center gap-4 p-4">
+              <span
+                className="size-8 shrink-0 rounded-full border border-border"
+                style={{ backgroundColor: faction.colour }}
+                aria-hidden
+              />
+              <span className="flex-1 text-lg text-foreground">{faction.name}</span>
+              <Button
+                variant="outline"
+                className="h-12 text-base"
+                onClick={() => {
+                  setEditingId(faction.id);
+                  setEditName(faction.name);
+                  setEditColour(faction.colour);
+                }}
+              >
+                <Pencil className="mr-2 size-4" aria-hidden /> Edit
+              </Button>
+              <Button
+                variant="ghost"
+                size="lg"
+                className="h-12 text-destructive"
+                onClick={() => remove.mutate(faction.id)}
+                aria-label={`Remove ${faction.name}`}
+              >
+                <Trash2 className="size-5" aria-hidden />
+              </Button>
+            </li>
+          ),
+        )}
       </ul>
     </div>
   );
 }
+
 
 function PlayersTab({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
