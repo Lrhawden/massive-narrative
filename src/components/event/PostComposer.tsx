@@ -135,6 +135,8 @@ export function PostComposer({
       setTitle("");
       setBody("");
       setAttachments([]);
+      setHero(null);
+      setRevealMode("instant");
       queryClient.invalidateQueries({ queryKey: ["posts", eventId] });
     },
     onError: (error: Error) => toast.error(error.message),
@@ -240,6 +242,88 @@ export function PostComposer({
               <SenderBadge sender={sender} avatar={avatar} />
             </div>
           )}
+        </div>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <Label className="text-base">Lead image</Label>
+            {hero && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-10 px-3 text-base text-destructive"
+                onClick={() => {
+                  setHero(null);
+                  setRevealMode("instant");
+                }}
+              >
+                <X className="mr-1 size-4" aria-hidden /> Clear
+              </Button>
+            )}
+          </div>
+
+          {hero ? (
+            <HeroMedia item={hero} />
+          ) : (
+            <p className="text-base text-muted-foreground">
+              {(media.data?.length ?? 0) === 0
+                ? "Upload something below first."
+                : "Pick one item to lead the dispatch."}
+            </p>
+          )}
+
+          <div className="flex flex-wrap gap-2">
+            {media.data
+              ?.filter((row) => row.id !== hero?.id)
+              .slice(0, 8)
+              .map((row) => (
+                <Button
+                  key={row.id}
+                  type="button"
+                  variant="ghost"
+                  className="h-11 text-base"
+                  onClick={() => setHero(row)}
+                >
+                  ★ {row.caption ?? row.alt_text ?? row.kind}
+                </Button>
+              ))}
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label className="text-base">Reveal</Label>
+              <Select value={revealMode} onValueChange={setRevealMode} disabled={!hero}>
+                <SelectTrigger className="!h-13 text-lg" aria-label="Reveal mode">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="instant" className="text-lg">
+                    Image and text together
+                  </SelectItem>
+                  <SelectItem value="media_first" className="text-lg">
+                    Image first, then text types in
+                  </SelectItem>
+                  <SelectItem value="media_only" className="text-lg">
+                    Image only — text never shown
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {hero && revealMode === "media_first" && (
+              <div className="space-y-2">
+                <Label htmlFor="reveal-delay" className="text-base">
+                  Hold for (ms)
+                </Label>
+                <Input
+                  id="reveal-delay"
+                  className="h-13 text-lg"
+                  inputMode="numeric"
+                  value={revealDelay}
+                  onChange={(e) => setRevealDelay(e.target.value)}
+                />
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="space-y-3">
