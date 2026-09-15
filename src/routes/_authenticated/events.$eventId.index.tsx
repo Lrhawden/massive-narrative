@@ -47,6 +47,9 @@ export const Route = createFileRoute("/_authenticated/events/$eventId/")({
 function EventDetail() {
   const { eventId } = Route.useParams();
   const { tab: initialTab } = Route.useSearch();
+  const pendingCount = usePendingApprovalCount(eventId);
+
+
 
   const event = useQuery({
     queryKey: ["event", eventId],
