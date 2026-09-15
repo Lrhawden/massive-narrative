@@ -120,10 +120,35 @@ function MediaCard({ row, onRemove }: { row: MediaRow; onRemove: () => void }) {
     <li className="panel p-5">
       <p className="text-gothic text-sm text-accent capitalize">
         {row.kind}
+        {row.ref ? ` · ${row.ref}` : ""}
         {row.width && row.height ? ` · ${row.width}×${row.height}` : ""}
         {row.duration_ms ? ` · ${Math.round(row.duration_ms / 1000)}s` : ""}
+        {placeholder ? " · awaiting file" : ""}
       </p>
       <MediaAttachments items={[{ ...row, caption: null }]} />
+      {placeholder && (
+        <>
+          <Button
+            className="mt-4 h-12 w-full text-base sm:w-auto"
+            disabled={attach.isPending}
+            onClick={() => attachInput.current?.click()}
+          >
+            <Upload className="mr-2 size-5" aria-hidden />
+            {attach.isPending ? "Uploading…" : "Upload file"}
+          </Button>
+          <input
+            ref={attachInput}
+            type="file"
+            accept="image/*,video/*,audio/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) attach.mutate(file);
+            }}
+          />
+        </>
+      )}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="space-y-2">
           <Label className="text-base" htmlFor={`cap-${row.id}`}>
