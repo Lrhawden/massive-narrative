@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DispatchBody } from "./DispatchBody";
-import { DispatchReveal } from "./HeroReveal";
+import { DispatchReveal, HeroMedia } from "./HeroReveal";
 import { MediaAttachments } from "./MediaAttachments";
 import { SenderBadge } from "./SenderBadge";
 import { useEventFactions, useEventPlayers } from "./hooks";
