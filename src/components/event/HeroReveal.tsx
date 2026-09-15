@@ -37,7 +37,7 @@ export function HeroMedia({ item, className = "" }: { item: MediaRow; className?
 }
 
 /** Types the dispatch body in, character by character, once the hero has held. */
-function Typewriter({ text, className }: { text: string; className?: string }) {
+function Typewriter({ text, className }: { text: string; className?: string | undefined }) {
   const [shown, setShown] = useState("");
 
   useEffect(() => {
@@ -52,7 +52,7 @@ function Typewriter({ text, className }: { text: string; className?: string }) {
     return () => clearInterval(timer);
   }, [text]);
 
-  return <DispatchBody text={shown || " "} className={className} />;
+  return <DispatchBody text={shown || " "} className={className ?? ""} />;
 }
 
 /**
@@ -71,7 +71,7 @@ export function DispatchReveal({
   body: string | null;
   revealMode: string;
   revealDelayMs: number;
-  bodyClassName?: string;
+  bodyClassName?: string | undefined;
 }) {
   const staged = Boolean(hero) && revealMode === "media_first";
   const [revealed, setRevealed] = useState(!staged);
@@ -95,12 +95,12 @@ export function DispatchReveal({
         body &&
         (staged ? (
           revealed ? (
-            <Typewriter text={body} className={bodyClassName} />
+            <Typewriter text={body} className={bodyClassName ?? ""} />
           ) : (
             <p className="dispatch text-base text-muted-foreground">▌</p>
           )
         ) : (
-          <DispatchBody text={body} className={bodyClassName} />
+          <DispatchBody text={body} className={bodyClassName ?? ""} />
         ))}
     </div>
   );
