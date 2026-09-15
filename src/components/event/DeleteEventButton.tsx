@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -20,10 +21,12 @@ import { deleteEvent } from "@/lib/events.functions";
 export function DeleteEventButton({ eventId, eventName }: { eventId: string; eventName: string }) {
   const queryClient = useQueryClient();
   const removeEvent = useServerFn(deleteEvent);
+  const [open, setOpen] = useState(false);
 
   const remove = useMutation({
     mutationFn: () => removeEvent({ data: { eventId } }),
     onSuccess: async ({ eventName: deletedName }) => {
+      setOpen(false);
       queryClient.removeQueries({ queryKey: ["event", eventId] });
       await queryClient.invalidateQueries({ queryKey: ["events"] });
       toast.success(`${deletedName} deleted.`);
@@ -32,7 +35,7 @@ export function DeleteEventButton({ eventId, eventName }: { eventId: string; eve
   });
 
   return (
-    <AlertDialog>
+    <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger asChild>
         <Button
           type="button"
