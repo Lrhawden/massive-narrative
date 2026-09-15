@@ -6,7 +6,9 @@ export const MEDIA_BUCKET = "campaign-media";
 export type MediaRow = {
   id: string;
   event_id: string;
-  storage_path: string;
+  storage_path: string | null;
+  ref?: string | null;
+  pending_upload?: boolean;
   kind: string;
   mime_type: string | null;
   width: number | null;
