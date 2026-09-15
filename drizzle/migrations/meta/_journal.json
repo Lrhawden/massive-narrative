@@ -57,6 +57,13 @@
       "when": 1789472386064,
       "tag": "0007_delete_event_function",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1789480732915,
+      "tag": "0008_media_reveal",
+      "breakpoints": true
     }
   ]
 }
