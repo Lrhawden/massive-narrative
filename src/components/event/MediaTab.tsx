@@ -74,9 +74,11 @@ export function MediaTab({ eventId }: { eventId: string }) {
         {(media.data?.length ?? 0) === 0 && (
           <li className="text-lg text-muted-foreground">Nothing uploaded yet.</li>
         )}
-        {media.data?.map((row) => (
-          <MediaCard key={row.id} row={row} onRemove={() => remove.mutate(row)} />
-        ))}
+        {[...(media.data ?? [])]
+          .sort((a, b) => Number(isPlaceholder(b)) - Number(isPlaceholder(a)))
+          .map((row) => (
+            <MediaCard key={row.id} row={row} onRemove={() => remove.mutate(row)} />
+          ))}
       </ul>
     </div>
   );
