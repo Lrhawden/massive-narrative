@@ -634,6 +634,24 @@ function SystemsTab({ eventId }: { eventId: string }) {
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const update = useMutation({
+    mutationFn: async () => {
+      if (!editingId) return;
+      if (!editName.trim()) throw new Error("Give the system a name.");
+      const { error } = await supabase
+        .from("game_systems")
+        .update({ name: editName.trim() })
+        .eq("id", editingId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setEditingId(null);
+      queryClient.invalidateQueries({ queryKey: ["systems", eventId] });
+      toast.success("Game system updated.");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
   const remove = useMutation({
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("game_systems").delete().eq("id", id);
@@ -642,6 +660,7 @@ function SystemsTab({ eventId }: { eventId: string }) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["systems", eventId] }),
     onError: (error: Error) => toast.error(error.message),
   });
+
 
   return (
     <div className="space-y-6">
