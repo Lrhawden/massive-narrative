@@ -86,7 +86,9 @@ function ResultCard({
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["approvals", eventId] });
     queryClient.invalidateQueries({ queryKey: ["matches", eventId] });
+    queryClient.invalidateQueries({ queryKey: ["approval-count", eventId] });
   };
+
 
   const setOutcome = useMutation({
     mutationFn: async ({ id, outcome }: { id: string; outcome: string }) => {
