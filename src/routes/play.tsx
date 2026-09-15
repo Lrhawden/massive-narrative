@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getMatchForSubmission, submitResult } from "@/lib/results.functions";
 import { DispatchBody } from "@/components/event/DispatchBody";
+import { MediaAttachments } from "@/components/event/MediaAttachments";
+import { SenderBadge } from "@/components/event/SenderBadge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -87,7 +89,9 @@ function PlayerScreen() {
       const [{ data: posts, error }, { data: reads, error: readError }] = await Promise.all([
         supabase
           .from("posts")
-          .select("id, title, body, target_type, sent_at, created_at")
+          .select(
+            "id, title, body, target_type, sent_at, created_at, senders(name, title, accent_colour, avatar:media(storage_path, alt_text)), post_media(position, media(*))",
+          )
           .eq("status", "sent")
           .order("sent_at", { ascending: false, nullsFirst: false }),
         supabase.from("post_reads").select("post_id").eq("player_id", playerId!),
@@ -302,10 +306,24 @@ function PlayerScreen() {
                     : "Campaign dispatch"}
                 {post.unread && <span className="text-accent">· new</span>}
               </p>
-              <h3 className="mt-1 text-xl text-foreground">{post.title}</h3>
+              {(post as any).senders && (
+                <div className="mt-3">
+                  <SenderBadge
+                    sender={(post as any).senders}
+                    avatar={(post as any).senders.avatar}
+                  />
+                </div>
+              )}
+              <h3 className="mt-2 text-xl text-foreground">{post.title}</h3>
               {post.body && (
                 <DispatchBody text={post.body} className="mt-3 text-lg text-muted-foreground" />
               )}
+              <MediaAttachments
+                items={[...((post as any).post_media ?? [])]
+                  .sort((a: any, b: any) => a.position - b.position)
+                  .map((row: any) => row.media)
+                  .filter(Boolean)}
+              />
             </article>
           ))}
         </div>

@@ -364,6 +364,62 @@ export type Database = {
           },
         ]
       }
+      media: {
+        Row: {
+          alt_text: string | null
+          caption: string | null
+          created_at: string
+          duration_ms: number | null
+          event_id: string
+          file_size: number | null
+          height: number | null
+          id: string
+          kind: string
+          mime_type: string | null
+          storage_path: string
+          uploaded_by: string | null
+          width: number | null
+        }
+        Insert: {
+          alt_text?: string | null
+          caption?: string | null
+          created_at?: string
+          duration_ms?: number | null
+          event_id: string
+          file_size?: number | null
+          height?: number | null
+          id?: string
+          kind: string
+          mime_type?: string | null
+          storage_path: string
+          uploaded_by?: string | null
+          width?: number | null
+        }
+        Update: {
+          alt_text?: string | null
+          caption?: string | null
+          created_at?: string
+          duration_ms?: number | null
+          event_id?: string
+          file_size?: number | null
+          height?: number | null
+          id?: string
+          kind?: string
+          mime_type?: string | null
+          storage_path?: string
+          uploaded_by?: string | null
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       objectives: {
         Row: {
           assigned_faction_id: string | null
@@ -473,6 +529,45 @@ export type Database = {
           },
         ]
       }
+      post_media: {
+        Row: {
+          created_at: string
+          id: string
+          media_id: string
+          position: number
+          post_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          media_id: string
+          position?: number
+          post_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          media_id?: string
+          position?: number
+          post_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "post_media_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "post_media_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       post_reads: {
         Row: {
           id: string
@@ -518,6 +613,7 @@ export type Database = {
           fires_on_turn: number | null
           id: string
           mode: string
+          sender_id: string | null
           sent_at: string | null
           status: string
           target_faction_id: string | null
@@ -533,6 +629,7 @@ export type Database = {
           fires_on_turn?: number | null
           id?: string
           mode?: string
+          sender_id?: string | null
           sent_at?: string | null
           status?: string
           target_faction_id?: string | null
@@ -548,6 +645,7 @@ export type Database = {
           fires_on_turn?: number | null
           id?: string
           mode?: string
+          sender_id?: string | null
           sent_at?: string | null
           status?: string
           target_faction_id?: string | null
@@ -561,6 +659,13 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "senders"
             referencedColumns: ["id"]
           },
           {
@@ -715,6 +820,61 @@ export type Database = {
             columns: ["source_match_id"]
             isOneToOne: false
             referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      senders: {
+        Row: {
+          accent_colour: string
+          avatar_media_id: string | null
+          created_at: string
+          event_id: string
+          faction_id: string | null
+          id: string
+          name: string
+          title: string | null
+        }
+        Insert: {
+          accent_colour?: string
+          avatar_media_id?: string | null
+          created_at?: string
+          event_id: string
+          faction_id?: string | null
+          id?: string
+          name: string
+          title?: string | null
+        }
+        Update: {
+          accent_colour?: string
+          avatar_media_id?: string | null
+          created_at?: string
+          event_id?: string
+          faction_id?: string | null
+          id?: string
+          name?: string
+          title?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "senders_avatar_media_fk"
+            columns: ["avatar_media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "senders_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "senders_faction_id_fkey"
+            columns: ["faction_id"]
+            isOneToOne: false
+            referencedRelation: "factions"
             referencedColumns: ["id"]
           },
         ]

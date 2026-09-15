@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { Bold, Italic, Send } from "lucide-react";
+import { ArrowDown, ArrowUp, Bold, Italic, Send, Upload, X } from "lucide-react";
+
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { DispatchBody } from "./DispatchBody";
+import { MediaAttachments } from "./MediaAttachments";
+import { SenderBadge } from "./SenderBadge";
 import { useEventFactions, useEventPlayers } from "./hooks";
+import { uploadMedia, useEventMedia, useEventSenders, type MediaRow } from "./media";
+
 
 const targets = [
   { value: "all", label: "Everyone" },
@@ -34,15 +39,49 @@ export function PostComposer({
 }) {
   const factions = useEventFactions(eventId);
   const players = useEventPlayers(eventId);
+  const senders = useEventSenders(eventId);
+  const media = useEventMedia(eventId);
   const queryClient = useQueryClient();
+  const fileInput = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [targetType, setTargetType] = useState("all");
   const [factionId, setFactionId] = useState("");
   const [playerId, setPlayerId] = useState("");
+  const [senderId, setSenderId] = useState("");
+  const [attachments, setAttachments] = useState<MediaRow[]>([]);
   const [scheduleTurn, setScheduleTurn] = useState(String(currentTurn + 1));
   const [preview, setPreview] = useState(false);
+
+  const sender = senders.data?.find((row) => row.id === senderId);
+  const avatar = (media.data ?? []).find((row) => row.id === sender?.avatar_media_id) ?? null;
+
+  const upload = useMutation({
+    mutationFn: async (files: File[]) => {
+      const rows: MediaRow[] = [];
+      for (const file of files) rows.push(await uploadMedia(eventId, file));
+      return rows;
+    },
+    onSuccess: (rows) => {
+      setAttachments((current) => [...current, ...rows]);
+      queryClient.invalidateQueries({ queryKey: ["media", eventId] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  function move(index: number, delta: number) {
+    setAttachments((current) => {
+      const next = [...current];
+      const target = index + delta;
+      if (target < 0 || target >= next.length) return current;
+      const a = next[index]!;
+      const b = next[target]!;
+      next[index] = b;
+      next[target] = a;
+      return next;
+    });
+  }
 
   const save = useMutation({
     mutationFn: async (mode: "now" | "schedule") => {
@@ -53,25 +92,42 @@ export function PostComposer({
       if (mode === "schedule" && (!Number.isFinite(fires) || fires <= currentTurn)) {
         throw new Error(`Schedule for a turn after ${currentTurn}.`);
       }
-      const { error } = await supabase.from("posts").insert({
-        event_id: eventId,
-        title: title.trim(),
-        body: body.trim() || null,
-        mode: mode === "now" ? "manual" : "scheduled",
-        fires_on_turn: mode === "now" ? null : fires,
-        target_type: targetType,
-        target_faction_id: targetType === "faction" ? factionId : null,
-        target_player_id: targetType === "player" ? playerId : null,
-        status: mode === "now" ? "sent" : "queued",
-        sent_at: mode === "now" ? new Date().toISOString() : null,
-      });
+      const { data: post, error } = await supabase
+        .from("posts")
+        .insert({
+          event_id: eventId,
+          title: title.trim(),
+          body: body.trim() || null,
+          sender_id: senderId || null,
+          mode: mode === "now" ? "manual" : "scheduled",
+          fires_on_turn: mode === "now" ? null : fires,
+          target_type: targetType,
+          target_faction_id: targetType === "faction" ? factionId : null,
+          target_player_id: targetType === "player" ? playerId : null,
+          status: mode === "now" ? "sent" : "queued",
+          sent_at: mode === "now" ? new Date().toISOString() : null,
+        })
+        .select("id")
+        .single();
       if (error) throw error;
+
+      if (attachments.length > 0) {
+        const { error: linkError } = await supabase.from("post_media").insert(
+          attachments.map((row, index) => ({
+            post_id: post.id,
+            media_id: row.id,
+            position: index,
+          })),
+        );
+        if (linkError) throw linkError;
+      }
       return mode;
     },
     onSuccess: (mode) => {
       toast.success(mode === "now" ? "Dispatch sent." : "Dispatch queued.");
       setTitle("");
       setBody("");
+      setAttachments([]);
       queryClient.invalidateQueries({ queryKey: ["posts", eventId] });
     },
     onError: (error: Error) => toast.error(error.message),
@@ -145,6 +201,121 @@ export function PostComposer({
               onChange={(e) => setBody(e.target.value)}
               placeholder={"++ PRIORITY ALPHA ++\n\nThe **refinery** has fallen…"}
             />
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <Label className="text-base">From</Label>
+          <Select value={senderId} onValueChange={setSenderId}>
+            <SelectTrigger className="!h-13 text-lg" aria-label="Dispatch sender">
+              <SelectValue placeholder="Unattributed" />
+            </SelectTrigger>
+            <SelectContent>
+              {senders.data?.map((row) => (
+                <SelectItem key={row.id} value={row.id} className="text-lg">
+                  {row.name}
+                  {row.title ? ` — ${row.title}` : ""}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {sender && (
+            <div className="rounded-md border border-border p-3">
+              <SenderBadge sender={sender} avatar={avatar} />
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <Label className="text-base">Attachments</Label>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 text-base"
+              disabled={upload.isPending}
+              onClick={() => fileInput.current?.click()}
+            >
+              <Upload className="mr-2 size-4" aria-hidden />
+              {upload.isPending ? "Uploading…" : "Add"}
+            </Button>
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              accept="image/*,video/*,audio/*"
+              className="hidden"
+              onChange={(e) => {
+                const files = Array.from(e.target.files ?? []);
+                if (files.length) upload.mutate(files);
+                e.target.value = "";
+              }}
+            />
+          </div>
+
+          {attachments.length > 0 && (
+            <ul className="space-y-2">
+              {attachments.map((row, index) => (
+                <li
+                  key={row.id}
+                  className="flex items-center gap-2 rounded-md border border-border p-3"
+                >
+                  <span className="flex-1 truncate text-base text-foreground">
+                    {index + 1}. {row.caption ?? row.alt_text ?? row.kind}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-10 px-3"
+                    aria-label="Move earlier"
+                    onClick={() => move(index, -1)}
+                  >
+                    <ArrowUp className="size-4" aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-10 px-3"
+                    aria-label="Move later"
+                    onClick={() => move(index, 1)}
+                  >
+                    <ArrowDown className="size-4" aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-10 px-3 text-destructive"
+                    aria-label="Remove attachment"
+                    onClick={() =>
+                      setAttachments((current) => current.filter((item) => item.id !== row.id))
+                    }
+                  >
+                    <X className="size-4" aria-hidden />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {preview && attachments.length > 0 && <MediaAttachments items={attachments} />}
+
+          {(media.data?.length ?? 0) > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {media.data
+                ?.filter((row) => !attachments.some((item) => item.id === row.id))
+                .slice(0, 8)
+                .map((row) => (
+                  <Button
+                    key={row.id}
+                    type="button"
+                    variant="ghost"
+                    className="h-11 text-base"
+                    onClick={() => setAttachments((current) => [...current, row])}
+                  >
+                    + {row.caption ?? row.alt_text ?? row.kind}
+                  </Button>
+                ))}
+            </div>
           )}
         </div>
 

@@ -1,0 +1,204 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { toast } from "sonner";
+import { Plus, Trash2, Upload } from "lucide-react";
+
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { SenderBadge } from "./SenderBadge";
+import { useEventFactions } from "./hooks";
+import { useEventMedia, useEventSenders, uploadMedia } from "./media";
+
+export function SendersTab({ eventId }: { eventId: string }) {
+  const queryClient = useQueryClient();
+  const senders = useEventSenders(eventId);
+  const media = useEventMedia(eventId);
+  const factions = useEventFactions(eventId);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const [name, setName] = useState("");
+  const [title, setTitle] = useState("");
+  const [accent, setAccent] = useState("#c9a227");
+  const [factionId, setFactionId] = useState("");
+  const [avatarId, setAvatarId] = useState<string | null>(null);
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["senders", eventId] });
+    queryClient.invalidateQueries({ queryKey: ["media", eventId] });
+  };
+
+  const upload = useMutation({
+    mutationFn: async (file: File) => uploadMedia(eventId, file, name.trim() || "Sender portrait"),
+    onSuccess: (row) => {
+      setAvatarId(row.id);
+      invalidate();
+      toast.success("Portrait uploaded.");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const add = useMutation({
+    mutationFn: async () => {
+      if (!name.trim()) throw new Error("Give the sender a name.");
+      const { error } = await supabase.from("senders").insert({
+        event_id: eventId,
+        name: name.trim(),
+        title: title.trim() || null,
+        accent_colour: accent,
+        faction_id: factionId || null,
+        avatar_media_id: avatarId,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setName("");
+      setTitle("");
+      setAvatarId(null);
+      setFactionId("");
+      invalidate();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const remove = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("senders").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: invalidate,
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const avatarFor = (id: string | null) =>
+    (media.data ?? []).find((row) => row.id === id) ?? null;
+
+  return (
+    <div className="space-y-6">
+      <form
+        className="panel space-y-4 p-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add.mutate();
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="sender-name" className="text-base">
+              Name
+            </Label>
+            <Input
+              id="sender-name"
+              className="h-13 text-lg"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Marshal Kolb"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="sender-title" className="text-base">
+              Title
+            </Label>
+            <Input
+              id="sender-title"
+              className="h-13 text-lg"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Spine Command"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label className="text-base">Faction (optional)</Label>
+            <Select value={factionId} onValueChange={setFactionId}>
+              <SelectTrigger className="!h-13 text-lg" aria-label="Sender faction">
+                <SelectValue placeholder="No faction" />
+              </SelectTrigger>
+              <SelectContent>
+                {factions.data?.map((faction) => (
+                  <SelectItem key={faction.id} value={faction.id} className="text-lg">
+                    {faction.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="sender-accent" className="text-base">
+              Accent colour
+            </Label>
+            <input
+              id="sender-accent"
+              type="color"
+              value={accent}
+              onChange={(e) => setAccent(e.target.value)}
+              className="h-13 w-20 cursor-pointer rounded-md border border-input bg-card"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-13 text-lg"
+            disabled={upload.isPending}
+            onClick={() => fileInput.current?.click()}
+          >
+            <Upload className="mr-2 size-5" aria-hidden />
+            {upload.isPending ? "Uploading…" : "Portrait"}
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) upload.mutate(file);
+              e.target.value = "";
+            }}
+          />
+          {avatarId && (
+            <SenderBadge
+              sender={{ name: name || "Sender", title: title || null, accent_colour: accent }}
+              avatar={avatarFor(avatarId)}
+            />
+          )}
+        </div>
+
+        <Button type="submit" className="h-13 w-full text-lg sm:w-auto">
+          <Plus className="mr-2 size-5" aria-hidden /> Add sender
+        </Button>
+      </form>
+
+      <ul className="space-y-3">
+        {(senders.data?.length ?? 0) === 0 && (
+          <li className="text-lg text-muted-foreground">No senders yet.</li>
+        )}
+        {senders.data?.map((sender) => (
+          <li key={sender.id} className="panel flex items-center gap-4 p-4">
+            <div className="min-w-0 flex-1">
+              <SenderBadge sender={sender} avatar={avatarFor(sender.avatar_media_id)} />
+            </div>
+            <Button
+              variant="ghost"
+              className="h-12 text-destructive"
+              onClick={() => remove.mutate(sender.id)}
+              aria-label={`Remove ${sender.name}`}
+            >
+              <Trash2 className="size-5" aria-hidden />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
