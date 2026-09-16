@@ -36,6 +36,29 @@ const REVEAL_HOLD_MS = 9000;
 const POLL_MS = 15000;
 const WATCHDOG_MS = 90000;
 const RELOAD_AFTER_MS = 6 * 60 * 60 * 1000;
+// Media links are time-limited. Hold on to the same link for 90 minutes so a
+// playing clip is never cut off mid-frame, then take the fresher one before the
+// old link can lapse — a screen left running overnight never goes blank.
+const MEDIA_LINK_TTL_MS = 90 * 60 * 1000;
+const mediaLinks = new Map<string, { url: string; at: number }>();
+
+/** Keeps each item's media link steady between polls so playback isn't restarted. */
+function stabiliseLinks(timeline: DisplayItem[]) {
+  const now = Date.now();
+  for (const item of timeline) {
+    const all = [item.hero, item.sender?.avatar, ...(item.media ?? [])];
+    for (const entry of all) {
+      if (!entry?.id || !entry.url) continue;
+      const held = mediaLinks.get(entry.id);
+      if (held && now - held.at < MEDIA_LINK_TTL_MS) {
+        entry.url = held.url;
+      } else {
+        mediaLinks.set(entry.id, { url: entry.url, at: now });
+      }
+    }
+  }
+  return timeline;
+}
 
 function Curtain({
   text,
@@ -81,7 +104,7 @@ function DisplayScreen() {
   const data = feed.data ?? lastGood.current;
 
   const timeline = useMemo(
-    () => (data?.timeline ?? []).filter(isRenderable),
+    () => stabiliseLinks((data?.timeline ?? []).filter(isRenderable)),
     [data],
   );
   const reveal = data?.reveal ?? null;
@@ -315,6 +338,21 @@ function stageMediaFor(item: DisplayItem) {
   return attachments.find((entry) => entry.kind === "image" || entry.kind === "gif") ?? null;
 }
 
+/**
+ * A still to stand in for a clip a screen refuses to decode, so the stage keeps
+ * a picture rather than dropping to bare text.
+ */
+function stillMediaFor(item: DisplayItem, chosen: DisplayItem["hero"] | null) {
+  if (item.kind !== "dispatch") return null;
+  const candidates = [item.hero, ...(item.media ?? [])];
+  return (
+    candidates.find(
+      (entry) =>
+        entry && entry !== chosen && (entry.kind === "image" || entry.kind === "gif") && entry.url,
+    ) ?? null
+  );
+}
+
 /** Items with nothing to show are skipped rather than held on a blank stage. */
 function isRenderable(item: DisplayItem) {
   if (item.kind === "dispatch") return Boolean(item.title || item.body || stageMediaFor(item));
@@ -341,10 +379,18 @@ function Stage({
 }) {
   const body = bodyTextFor(item);
   const hero = stageMediaFor(item);
+  const still = stillMediaFor(item, hero);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg">
-      {hero && <HeroLayer media={hero} index={index} reduceMotion={reduceMotion} />}
+      {hero && (
+        <HeroLayer
+          media={hero}
+          fallback={still}
+          index={index}
+          reduceMotion={reduceMotion}
+        />
+      )}
 
       <div
         className={`relative flex min-h-0 flex-1 flex-col ${
@@ -634,10 +680,12 @@ function layout(host: HTMLElement, paragraphs: string[], available: number, font
  */
 function HeroLayer({
   media,
+  fallback,
   index,
   reduceMotion,
 }: {
   media: NonNullable<DisplayItem["hero"]>;
+  fallback?: NonNullable<DisplayItem["hero"]> | null;
   index: number;
   reduceMotion: boolean;
 }) {
@@ -688,8 +736,19 @@ function HeroLayer({
     };
   }, [media.url]);
 
+  if ((!media.url || failed) && fallback?.url) {
+    return (
+      <div className="absolute inset-0 overflow-hidden">
+        <img
+          src={fallback.url}
+          alt={fallback.alt_text ?? fallback.caption ?? ""}
+          className={`h-full w-full ${reduceMotion ? "object-contain" : "object-cover"}`}
+        />
+      </div>
+    );
+  }
+
   if (!media.url || failed) {
-    console.warn("HERO_DEBUG", JSON.stringify(media), failed);
     return (
       <div className="absolute inset-0 flex items-center justify-center p-10">
         <p className="dispatch max-w-[80%] text-center text-3xl text-muted-foreground">

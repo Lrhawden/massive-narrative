@@ -129,16 +129,13 @@ export const getDisplayFeed = createServerFn({ method: "GET" })
       }
     }
 
-    console.log(
-      "DISPLAY_DEBUG",
-      JSON.stringify(
-        payload.timeline
-          .filter((i) => (i.title ?? "").toLowerCase().includes("video"))
-          .map((i) => ({
-            t: i.title,
-            media: (i.media ?? []).map((m) => [m.kind, Boolean(m.url)]),
-          })),
-      ),
-    );
+    // The screen never needs the private paths themselves, so they don't leave
+    // the server — only the time-limited signed links do.
+    for (const item of payload.timeline) {
+      if (item.hero) item.hero.storage_path = null;
+      if (item.sender?.avatar) item.sender.avatar.storage_path = null;
+      for (const attachment of item.media ?? []) attachment.storage_path = null;
+    }
+
     return payload;
   });
