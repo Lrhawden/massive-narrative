@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { DispatchBody } from "./DispatchBody";
+import { MediaPlayer } from "./MediaAttachments";
 import { isPlaceholder, useMediaUrls, type MediaRow } from "./media";
 
 /** Renders the single hero item on a dispatch: the still, gif, video or vox clip. */
@@ -29,10 +30,9 @@ export function HeroMedia({ item, className = "" }: { item: MediaRow; className?
           className="w-full"
         />
       )}
-      {src && item.kind === "video" && (
-        <video src={src} controls autoPlay muted playsInline className="w-full" />
+      {src && (item.kind === "video" || item.kind === "audio") && (
+        <MediaPlayer item={item} src={src} />
       )}
-      {src && item.kind === "audio" && <audio src={src} controls className="w-full p-3" />}
       {item.caption && (
         <figcaption className="dispatch border-t border-border px-3 py-2 text-base text-muted-foreground">
           {item.caption}
