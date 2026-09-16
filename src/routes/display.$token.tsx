@@ -36,6 +36,29 @@ const REVEAL_HOLD_MS = 9000;
 const POLL_MS = 15000;
 const WATCHDOG_MS = 90000;
 const RELOAD_AFTER_MS = 6 * 60 * 60 * 1000;
+// Media links are time-limited. Hold on to the same link for 90 minutes so a
+// playing clip is never cut off mid-frame, then take the fresher one before the
+// old link can lapse — a screen left running overnight never goes blank.
+const MEDIA_LINK_TTL_MS = 90 * 60 * 1000;
+const mediaLinks = new Map<string, { url: string; at: number }>();
+
+/** Keeps each item's media link steady between polls so playback isn't restarted. */
+function stabiliseLinks(timeline: DisplayItem[]) {
+  const now = Date.now();
+  for (const item of timeline) {
+    const all = [item.hero, item.sender?.avatar, ...(item.media ?? [])];
+    for (const entry of all) {
+      if (!entry?.id || !entry.url) continue;
+      const held = mediaLinks.get(entry.id);
+      if (held && now - held.at < MEDIA_LINK_TTL_MS) {
+        entry.url = held.url;
+      } else {
+        mediaLinks.set(entry.id, { url: entry.url, at: now });
+      }
+    }
+  }
+  return timeline;
+}
 
 function Curtain({
   text,
