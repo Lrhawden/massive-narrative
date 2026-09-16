@@ -186,3 +186,70 @@ html.display-screen body {
     animation: none;
   }
 }
+
+/* Hall screen: slow pan across stills, cross-fades between text pages. */
+@keyframes ken-drift-a {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.08) translate3d(-2.5%, -1.5%, 0);
+  }
+}
+
+@keyframes ken-drift-b {
+  from {
+    transform: scale(1.08) translate3d(2.5%, 1.5%, 0);
+  }
+  to {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ken-drift-v {
+  from {
+    transform: scale(1.08) translate3d(0, -5%, 0);
+  }
+  to {
+    transform: scale(1.12) translate3d(0, 5%, 0);
+  }
+}
+
+.ken {
+  animation-duration: var(--kb, 14s);
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  will-change: transform;
+}
+
+.ken-a {
+  animation-name: ken-drift-a;
+}
+
+.ken-b {
+  animation-name: ken-drift-b;
+}
+
+.ken-v {
+  animation-name: ken-drift-v;
+}
+
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page-fade {
+  animation: page-fade 1.1s ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ken,
+  .page-fade {
+    animation: none;
+  }
+}
