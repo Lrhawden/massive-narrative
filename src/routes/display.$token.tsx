@@ -700,7 +700,6 @@ function HeroLayer({
           playsInline
           loop
           preload="auto"
-          // @ts-expect-error non-standard attribute some TV browsers need for autoplay
           webkit-playsinline="true"
           className={`h-full w-full ${fit} ${pan}`}
           style={style}
