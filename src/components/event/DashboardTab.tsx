@@ -13,6 +13,7 @@ import { PostComposer } from "./PostComposer";
 import { DispatchBody } from "./DispatchBody";
 import { MediaAttachments } from "./MediaAttachments";
 import { SenderBadge } from "./SenderBadge";
+import { DisplayPanel } from "./DisplayPanel";
 import { useEventFactions } from "./hooks";
 
 export function DashboardTab({
