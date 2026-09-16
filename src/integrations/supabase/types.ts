@@ -201,6 +201,8 @@ export type Database = {
           created_at: string
           created_by: string
           current_turn: number
+          display_enabled: boolean
+          display_token: string | null
           id: string
           name: string
           status: string
@@ -209,6 +211,8 @@ export type Database = {
           created_at?: string
           created_by?: string
           current_turn?: number
+          display_enabled?: boolean
+          display_token?: string | null
           id?: string
           name: string
           status?: string
@@ -217,6 +221,8 @@ export type Database = {
           created_at?: string
           created_by?: string
           current_turn?: number
+          display_enabled?: boolean
+          display_token?: string | null
           id?: string
           name?: string
           status?: string
@@ -885,7 +891,9 @@ export type Database = {
           points: number
           reason: string | null
           released_on_turn: number | null
+          sealed: boolean
           source_match_id: string | null
+          unsealed_at: string | null
           visibility: string
         }
         Insert: {
@@ -897,7 +905,9 @@ export type Database = {
           points?: number
           reason?: string | null
           released_on_turn?: number | null
+          sealed?: boolean
           source_match_id?: string | null
+          unsealed_at?: string | null
           visibility?: string
         }
         Update: {
@@ -909,7 +919,9 @@ export type Database = {
           points?: number
           reason?: string | null
           released_on_turn?: number | null
+          sealed?: boolean
           source_match_id?: string | null
+          unsealed_at?: string | null
           visibility?: string
         }
         Relationships: [
@@ -1051,7 +1063,12 @@ export type Database = {
         Args: { _name: string; _opts?: Json; _source_id: string }
         Returns: string
       }
+      configure_display: {
+        Args: { _enabled: boolean; _event_id: string; _regenerate?: boolean }
+        Returns: Json
+      }
       delete_event: { Args: { _event_id: string }; Returns: Json }
+      display_feed: { Args: { _token: string }; Returns: Json }
       export_campaign: { Args: { _event_id: string }; Returns: Json }
       generate_login_code: { Args: never; Returns: string }
       import_campaign: {
@@ -1064,11 +1081,13 @@ export type Database = {
       my_faction_id: { Args: never; Returns: string }
       my_player_event_id: { Args: never; Returns: string }
       my_player_id: { Args: never; Returns: string }
+      player_score_feed: { Args: never; Returns: Json }
       preview_advance_turn: { Args: { _event_id: string }; Returns: Json }
       reject_objective_claim: {
         Args: { _claim_id: string; _note?: string }
         Returns: undefined
       }
+      reveal_sealed: { Args: { _event_id: string }; Returns: Json }
       undo_turn: { Args: { _event_id: string }; Returns: Json }
     }
     Enums: {
