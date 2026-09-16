@@ -104,7 +104,7 @@ function DisplayScreen() {
   const data = feed.data ?? lastGood.current;
 
   const timeline = useMemo(
-    () => (data?.timeline ?? []).filter(isRenderable),
+    () => stabiliseLinks((data?.timeline ?? []).filter(isRenderable)),
     [data],
   );
   const reveal = data?.reveal ?? null;
