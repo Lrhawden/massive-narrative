@@ -253,9 +253,6 @@ export function DashboardTab({
                 </div>
               )}
               <EditablePost post={post} eventId={eventId} showBody />
-              {post.body && (
-                <DispatchBody text={post.body} className="mt-2 text-base text-muted-foreground" />
-              )}
               <MediaAttachments
                 items={[...(post.post_media ?? [])]
                   .sort((a: any, b: any) => a.position - b.position)
