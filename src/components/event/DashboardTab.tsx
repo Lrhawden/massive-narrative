@@ -252,7 +252,7 @@ export function DashboardTab({
                   <SenderBadge sender={post.senders} avatar={post.senders.avatar} />
                 </div>
               )}
-              <h3 className="mt-1 text-lg text-foreground">{post.title}</h3>
+              <EditablePost post={post} eventId={eventId} showBody />
               {post.body && (
                 <DispatchBody text={post.body} className="mt-2 text-base text-muted-foreground" />
               )}
