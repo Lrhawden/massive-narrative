@@ -341,10 +341,18 @@ function Stage({
 }) {
   const body = bodyTextFor(item);
   const hero = stageMediaFor(item);
+  const still = stillMediaFor(item, hero);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg">
-      {hero && <HeroLayer media={hero} index={index} reduceMotion={reduceMotion} />}
+      {hero && (
+        <HeroLayer
+          media={hero}
+          fallback={still}
+          index={index}
+          reduceMotion={reduceMotion}
+        />
+      )}
 
       <div
         className={`relative flex min-h-0 flex-1 flex-col ${
