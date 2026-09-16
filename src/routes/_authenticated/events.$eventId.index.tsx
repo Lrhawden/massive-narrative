@@ -212,6 +212,7 @@ function EventDetail() {
           <DashboardTab
             eventId={eventId}
             currentTurn={currentTurn}
+            status={event.data?.status ?? "setup"}
             onOpenApprovals={() => setTab("approvals")}
           />
         </TabsContent>
