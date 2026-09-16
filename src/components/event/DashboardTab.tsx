@@ -267,6 +267,110 @@ export function DashboardTab({
   );
 }
 
+/** Lets staff correct a dispatch's name (and text) after it was queued or sent. */
+function EditablePost({
+  post,
+  eventId,
+  label,
+  showBody = false,
+}: {
+  post: any;
+  eventId: string;
+  label?: string;
+  showBody?: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(post.title as string);
+  const [body, setBody] = useState((post.body as string | null) ?? "");
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from("posts")
+        .update({ title: title.trim(), body: body.trim() || null })
+        .eq("id", post.id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Dispatch updated.");
+      setEditing(false);
+      queryClient.invalidateQueries({ queryKey: ["posts", eventId] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  if (editing) {
+    return (
+      <div className="mt-1 space-y-3">
+        <div className="space-y-2">
+          <Label className="text-base" htmlFor={`post-title-${post.id}`}>
+            Name
+          </Label>
+          <Input
+            id={`post-title-${post.id}`}
+            className="h-13 text-lg"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </div>
+        <div className="space-y-2">
+          <Label className="text-base" htmlFor={`post-body-${post.id}`}>
+            Text
+          </Label>
+          <Textarea
+            id={`post-body-${post.id}`}
+            className="min-h-24 text-lg"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+          />
+        </div>
+        <div className="flex gap-3">
+          <Button
+            className="h-13 flex-1 text-lg"
+            disabled={!title.trim() || save.isPending}
+            onClick={() => save.mutate()}
+          >
+            Save
+          </Button>
+          <Button
+            variant="outline"
+            className="h-13 text-lg"
+            onClick={() => {
+              setTitle(post.title as string);
+              setBody((post.body as string | null) ?? "");
+              setEditing(false);
+            }}
+          >
+            Cancel
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="mt-1 text-lg text-foreground">
+          {label ? `${label} — ` : ""}
+          {post.title}
+        </h3>
+        <Button
+          variant="ghost"
+          className="h-10 shrink-0 px-3 text-base"
+          onClick={() => setEditing(true)}
+        >
+          <Pencil className="mr-2 size-4" aria-hidden /> Edit
+        </Button>
+      </div>
+      {showBody && post.body && (
+        <DispatchBody text={post.body} className="mt-2 text-base text-muted-foreground" />
+      )}
+    </>
+  );
+}
+
 function ActiveEffect({
   effect,
   eventId,
