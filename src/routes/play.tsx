@@ -403,11 +403,11 @@ function PlayerScreen() {
         </section>
       )}
 
-      {(standings.data?.length ?? 0) > 0 && (
+      {(standings.data?.tally.length ?? 0) > 0 && (
         <section className="mt-10">
           <h2 className="text-2xl text-foreground">Standings</h2>
           <ul className="mt-4 space-y-2">
-            {standings.data?.map((faction) => (
+            {standings.data?.tally.map((faction) => (
               <li key={faction.id} className="panel flex items-center gap-4 p-4">
                 <span
                   className="size-6 shrink-0 rounded-full border border-border"
@@ -419,6 +419,32 @@ function PlayerScreen() {
               </li>
             ))}
           </ul>
+
+          {(standings.data?.rows.length ?? 0) > 0 && (
+            <ul className="mt-4 space-y-2">
+              {standings.data?.rows.map((row) => (
+                <li key={row.id} className="flex items-center gap-3 px-1 text-base">
+                  <span
+                    className="size-3 shrink-0 rounded-full"
+                    style={{ backgroundColor: row.factionColour ?? "transparent" }}
+                    aria-hidden
+                  />
+                  <span className="text-muted-foreground">{row.factionName ?? "—"}</span>
+                  <span className="text-gothic text-accent">{row.points}</span>
+                  <span
+                    className={
+                      row.sealed
+                        ? "text-gothic flex-1 tracking-widest text-muted-foreground/80"
+                        : "flex-1 text-muted-foreground"
+                    }
+                  >
+                    {row.sealed ? "SEALED ORDERS" : (row.reason ?? "—")}
+                  </span>
+                  <span className="text-muted-foreground/70">Turn {row.released_on_turn}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 
