@@ -221,7 +221,9 @@ export function DashboardTab({
                 {queuedPosts
                   .filter((post: any) => (post.fires_on_turn ?? currentTurn + 1) === turn)
                   .map((post: any) => (
-                    <li key={post.id}>Dispatch — {post.title}</li>
+                    <li key={post.id}>
+                      <EditablePost post={post} eventId={eventId} label="Dispatch" />
+                    </li>
                   ))}
                 {pending
                   .filter((effect: any) => effect.starts_on_turn === turn)
