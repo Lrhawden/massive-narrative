@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { getDisplayFeed, type DisplayItem, type RevealItem } from "@/lib/display.functions";
-import { DispatchBody } from "@/components/event/DispatchBody";
 
 export const Route = createFileRoute("/display/$token")({
   ssr: false,
@@ -27,18 +26,36 @@ export const Route = createFileRoute("/display/$token")({
     ],
   }),
   component: DisplayScreen,
-  errorComponent: () => <Curtain text="Display unavailable" />,
+  // Never a dialog, never a button: a dead screen just says so and reloads itself.
+  errorComponent: () => <Curtain text="Restoring link…" reload />,
   notFoundComponent: () => <Curtain text="Display unavailable" />,
 });
 
-const HOLD_MS = 14000;
+const PAGE_MS = 14000;
 const REVEAL_HOLD_MS = 9000;
 const POLL_MS = 15000;
+const WATCHDOG_MS = 90000;
+const RELOAD_AFTER_MS = 6 * 60 * 60 * 1000;
 
-function Curtain({ text }: { text: string }) {
+function Curtain({
+  text,
+  sub,
+  reload = false,
+}: {
+  text: string;
+  sub?: string;
+  reload?: boolean;
+}) {
+  useEffect(() => {
+    if (!reload) return;
+    const timer = setTimeout(() => window.location.reload(), 5000);
+    return () => clearTimeout(timer);
+  }, [reload]);
+
   return (
-    <div className="flex h-screen w-screen items-center justify-center overflow-hidden bg-background">
+    <div className="flex h-screen w-screen cursor-none flex-col items-center justify-center gap-4 overflow-hidden bg-background">
       <p className="text-gothic text-5xl tracking-widest text-muted-foreground">{text}</p>
+      {sub && <p className="text-2xl text-muted-foreground/70">{sub}</p>}
     </div>
   );
 }
@@ -52,14 +69,21 @@ function DisplayScreen() {
     queryKey: ["display", activeToken],
     queryFn: () => fetchFeed({ data: { token: activeToken } }),
     refetchInterval: POLL_MS,
-    // A dropped network keeps the last good frame on the wall instead of blanking it.
-    retry: true,
-    staleTime: 0,
+    refetchIntervalInBackground: true,
+    // Keep trying for ever, backing off, and keep the last good frame on screen.
+    retry: Infinity,
+    retryDelay: (attempt) => Math.min(30000, 1000 * 2 ** attempt),
     placeholderData: (previous) => previous,
   });
 
-  const data = feed.data ?? null;
-  const timeline = useMemo(() => data?.timeline ?? [], [data]);
+  const lastGood = useRef<NonNullable<typeof feed.data> | null>(null);
+  if (feed.data) lastGood.current = feed.data;
+  const data = feed.data ?? lastGood.current;
+
+  const timeline = useMemo(
+    () => (data?.timeline ?? []).filter(isRenderable),
+    [data],
+  );
   const reveal = data?.reveal ?? null;
 
   const [index, setIndex] = useState(0);
@@ -68,10 +92,42 @@ function DisplayScreen() {
   const [drift, setDrift] = useState(0);
   const seen = useRef<Set<string> | null>(null);
   const revealPlayed = useRef(false);
+  const lastAdvance = useRef(Date.now());
 
   const reduceMotion =
     typeof window !== "undefined" &&
     window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+
+  const advance = useCallback(() => {
+    lastAdvance.current = Date.now();
+    setLive(false);
+    setIndex((i) => (timeline.length === 0 ? 0 : (i + 1) % timeline.length));
+  }, [timeline.length]);
+
+  // Watchdog: a stuck item, a failed media load, anything — the loop moves on.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (Date.now() - lastAdvance.current > WATCHDOG_MS) advance();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [advance]);
+
+  // A broken screen fixes itself rather than sitting there all weekend.
+  useEffect(() => {
+    const recover = () => {
+      window.setTimeout(() => window.location.reload(), 5000);
+    };
+    const onError = () => recover();
+    const onRejection = () => recover();
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    const refresh = setTimeout(() => window.location.reload(), RELOAD_AFTER_MS);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+      clearTimeout(refresh);
+    };
+  }, []);
 
   // Keep the screen awake all weekend.
   useEffect(() => {
@@ -112,45 +168,39 @@ function DisplayScreen() {
     const fresh = timeline.findIndex((item) => !seen.current!.has(item.id));
     seen.current = ids;
     if (fresh >= 0) {
+      lastAdvance.current = Date.now();
       setIndex(fresh);
       setLive(true);
-      const timer = setTimeout(() => setLive(false), HOLD_MS);
-      return () => clearTimeout(timer);
     }
-    return;
   }, [timeline]);
 
   // Sealed orders, once unsealed, take over the screen smallest first.
   useEffect(() => {
     if (!reveal || reveal.length === 0 || revealPlayed.current) return;
     revealPlayed.current = true;
+    lastAdvance.current = Date.now();
     setRevealIndex(0);
   }, [reveal]);
 
   useEffect(() => {
     if (revealIndex === null || !reveal) return;
     const timer = setTimeout(() => {
+      lastAdvance.current = Date.now();
       setRevealIndex(revealIndex + 1 >= reveal.length ? null : revealIndex + 1);
     }, REVEAL_HOLD_MS);
     return () => clearTimeout(timer);
   }, [revealIndex, reveal]);
 
-  // Replay the campaign, one beat at a time.
-  useEffect(() => {
-    if (revealIndex !== null || live || timeline.length === 0) return;
-    const timer = setTimeout(() => setIndex((i) => (i + 1) % timeline.length), HOLD_MS);
-    return () => clearTimeout(timer);
-  }, [index, live, timeline.length, revealIndex]);
-
   // A finished campaign hands the screen on to the next one that is showing.
   useEffect(() => {
     if (!data || data.event.status !== "complete" || !data.next_token) return;
     if (revealIndex !== null) return;
-    const cycle = Math.max(HOLD_MS * Math.max(1, timeline.length), 60000);
+    const cycle = Math.max(PAGE_MS * Math.max(1, timeline.length), 60000);
     const timer = setTimeout(() => {
       setActiveToken(data.next_token!);
       seen.current = null;
       revealPlayed.current = false;
+      lastAdvance.current = Date.now();
       setIndex(0);
     }, cycle);
     return () => clearTimeout(timer);
@@ -161,12 +211,13 @@ function DisplayScreen() {
     return () => document.documentElement.classList.remove("display-screen");
   }, []);
 
-  if (feed.isPending && !data) return <Curtain text="Establishing link…" />;
-  if (!data) return <Curtain text="Display unavailable" />;
+  if (!data) {
+    return <Curtain text="Establishing link…" />;
+  }
 
-  const item = timeline[index];
+  const item = timeline.length > 0 ? timeline[index % timeline.length] : undefined;
   const top = data.factions[0]?.total ?? 0;
-  const offsets = ["0px 0px", "6px 4px", "-4px 8px", "8px -6px"];
+  const offsets = ["0px", "6px 4px", "4px 8px", "8px 2px"];
 
   return (
     <div className="flex h-screen w-screen cursor-none flex-col overflow-hidden bg-background">
@@ -177,25 +228,36 @@ function DisplayScreen() {
           transition: reduceMotion ? "none" : "padding 4s linear",
         }}
       >
-        <header className="flex items-baseline justify-between gap-8 px-10 pt-8">
+        <header className="flex shrink-0 items-baseline justify-between gap-8 px-10 pt-8">
           <h1 className="text-gothic text-5xl tracking-wide text-foreground xl:text-6xl">
             {data.event.name}
           </h1>
           <p className="text-gothic text-4xl text-accent xl:text-5xl">
-            {data.event.status === "complete" ? "Campaign closed" : `Turn ${data.event.current_turn}`}
+            {data.event.status === "complete"
+              ? "Campaign closed"
+              : `Turn ${data.event.current_turn}`}
           </p>
         </header>
 
         <main className="flex min-h-0 flex-1 items-stretch gap-10 px-10 py-8">
-          <section className="flex min-h-0 flex-[3] flex-col justify-center">
-            {revealIndex !== null && reveal ? (
+          <section className="relative flex min-h-0 flex-[3] flex-col">
+            {revealIndex !== null && reveal?.[revealIndex] ? (
               <RevealStage item={reveal[revealIndex]!} reduceMotion={reduceMotion} />
             ) : item ? (
-              <Stage item={item} live={live} reduceMotion={reduceMotion} />
+              <Stage
+                key={item.id}
+                item={item}
+                index={index}
+                live={live}
+                reduceMotion={reduceMotion}
+                onDone={advance}
+              />
             ) : (
-              <p className="text-gothic text-4xl text-muted-foreground">
-                Awaiting the first dispatch…
-              </p>
+              <div className="flex flex-1 items-center">
+                <p className="text-gothic text-4xl text-muted-foreground">
+                  Awaiting the first dispatch…
+                </p>
+              </div>
             )}
           </section>
 
@@ -226,7 +288,7 @@ function DisplayScreen() {
           </aside>
         </main>
 
-        <footer className="border-t border-border px-10 py-5">
+        <footer className="shrink-0 border-t border-border px-10 py-5">
           <p className="text-gothic truncate text-2xl tracking-widest text-muted-foreground">
             {data.active_effects.length === 0
               ? "No standing orders in play"
@@ -238,123 +300,405 @@ function DisplayScreen() {
   );
 }
 
+/** Items with nothing to show are skipped rather than held on a blank stage. */
+function isRenderable(item: DisplayItem) {
+  if (item.kind === "dispatch") return Boolean(item.title || item.body || item.hero);
+  if (item.kind === "score") return typeof item.points === "number";
+  if (item.kind === "effect") return Boolean(item.title);
+  if (item.kind === "match") return Boolean(item.title);
+  return false;
+}
+
+/* ------------------------------------------------------------------ stage */
+
 function Stage({
   item,
+  index,
   live,
   reduceMotion,
+  onDone,
 }: {
   item: DisplayItem;
+  index: number;
   live: boolean;
   reduceMotion: boolean;
+  onDone: () => void;
 }) {
+  const body = bodyTextFor(item);
+  const hero = item.kind === "dispatch" ? (item.hero ?? null) : null;
+
   return (
-    <div
-      key={item.id}
-      className={reduceMotion ? "" : "display-in"}
-      style={{ animationDuration: reduceMotion ? "0s" : undefined }}
-    >
-      {live && (
-        <p className="text-gothic text-2xl tracking-[0.4em] text-accent">Incoming transmission</p>
-      )}
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg">
+      {hero && <HeroLayer media={hero} index={index} reduceMotion={reduceMotion} />}
 
-      {item.kind === "dispatch" && (
-        <div className="flex items-start gap-10">
-          {item.hero?.url && (item.hero.kind === "image" || item.hero.kind === "gif") && (
-            <img
-              src={item.hero.url}
-              alt={item.hero.alt_text ?? item.title ?? "Dispatch image"}
-              className="max-h-[46vh] w-[38%] rounded-lg border border-border object-cover"
-            />
-          )}
-          {item.hero && !item.hero.url && (
-            <div className="dispatch w-[38%] rounded-lg border border-border p-6 text-2xl text-muted-foreground">
-              {item.hero.alt_text ?? item.hero.caption ?? "[image to come]"}
-            </div>
-          )}
-          <div className="min-w-0 flex-1">
-            {item.sender && (
-              <p
-                className="text-gothic text-3xl tracking-widest"
-                style={{ color: item.sender.accent_colour }}
-              >
-                {item.sender.name}
-                {item.sender.title ? ` — ${item.sender.title}` : ""}
-              </p>
-            )}
-            <h2 className="mt-2 text-5xl text-foreground xl:text-6xl">{item.title}</h2>
-            {item.reveal_mode !== "media_only" && item.body && (
-              <DispatchBody
-                text={item.body.slice(0, 900)}
-                className="mt-6 text-3xl leading-relaxed text-muted-foreground"
-              />
-            )}
-          </div>
-        </div>
-      )}
-
-      {item.kind === "score" && (
-        <div>
-          <p className="text-gothic text-2xl tracking-[0.4em] text-muted-foreground">
-            Turn {item.turn} · Honours
+      <div
+        className={`relative flex min-h-0 flex-1 flex-col ${
+          hero ? "justify-end bg-gradient-to-t from-background via-background/85 to-transparent p-8" : "justify-center"
+        }`}
+      >
+        {live && (
+          <p className="text-gothic shrink-0 text-2xl tracking-[0.4em] text-accent">
+            Incoming transmission
           </p>
+        )}
+
+        <Heading item={item} />
+
+        {body ? (
+          <BodyPages
+            text={body}
+            reduceMotion={reduceMotion}
+            onDone={onDone}
+            className="mt-5 min-h-0 flex-1"
+          />
+        ) : (
+          <Dwell ms={PAGE_MS} onDone={onDone} />
+        )}
+
+        <Trailer item={item} />
+      </div>
+    </div>
+  );
+}
+
+function Dwell({ ms, onDone }: { ms: number; onDone: () => void }) {
+  useEffect(() => {
+    const timer = setTimeout(onDone, ms);
+    return () => clearTimeout(timer);
+  }, [ms, onDone]);
+  return null;
+}
+
+function bodyTextFor(item: DisplayItem) {
+  if (item.kind === "dispatch") {
+    return item.reveal_mode === "media_only" ? null : (item.body ?? null);
+  }
+  if (item.kind === "effect") return item.body ?? null;
+  return null;
+}
+
+function Heading({ item }: { item: DisplayItem }) {
+  if (item.kind === "dispatch") {
+    return (
+      <div className="shrink-0">
+        {item.sender && (
           <p
-            className="text-gothic mt-4 text-6xl"
-            style={{ color: item.faction_colour ?? undefined }}
+            className="text-gothic text-3xl tracking-widest"
+            style={{ color: item.sender.accent_colour }}
           >
-            {item.faction ?? "—"}
+            {item.sender.name}
+            {item.sender.title ? ` — ${item.sender.title}` : ""}
           </p>
-          <p className="text-gothic mt-2 text-8xl text-accent">+{item.points}</p>
-          <p
-            className={
-              item.sealed
-                ? "text-gothic mt-4 text-4xl tracking-[0.4em] text-muted-foreground"
-                : "mt-4 text-4xl text-muted-foreground"
-            }
-          >
-            {item.sealed ? "SEALED ORDERS" : (item.reason ?? "")}
-          </p>
-          {!item.sealed && item.player && (
-            <p className="mt-2 text-3xl text-muted-foreground/80">{item.player}</p>
-          )}
-        </div>
-      )}
+        )}
+        <h2 className="mt-2 text-5xl text-foreground xl:text-6xl">{item.title}</h2>
+      </div>
+    );
+  }
 
-      {item.kind === "effect" && (
-        <div>
-          <p className="text-gothic text-2xl tracking-[0.4em] text-accent capitalize">
-            {String(item.category ?? "").replace("_", " ")} · turn {item.turn}
-          </p>
-          <h2 className="mt-3 text-6xl text-foreground">{item.title}</h2>
-          {item.body && (
-            <p className="dispatch mt-6 text-3xl leading-relaxed text-muted-foreground">
-              {item.body.slice(0, 700)}
-            </p>
-          )}
-        </div>
-      )}
+  if (item.kind === "score") {
+    return (
+      <div className="shrink-0">
+        <p className="text-gothic text-2xl tracking-[0.4em] text-muted-foreground">
+          Turn {item.turn} · Honours
+        </p>
+        <p
+          className="text-gothic mt-4 text-6xl"
+          style={{ color: item.faction_colour ?? undefined }}
+        >
+          {item.faction ?? "—"}
+        </p>
+        <p className="text-gothic mt-2 text-8xl text-accent">+{item.points}</p>
+        <p
+          className={
+            item.sealed
+              ? "text-gothic mt-4 text-4xl tracking-[0.4em] text-muted-foreground"
+              : "mt-4 text-4xl text-muted-foreground"
+          }
+        >
+          {item.sealed ? "SEALED ORDERS" : (item.reason ?? "")}
+        </p>
+        {!item.sealed && item.player && (
+          <p className="mt-2 text-3xl text-muted-foreground/80">{item.player}</p>
+        )}
+      </div>
+    );
+  }
 
-      {item.kind === "match" && (
-        <div>
-          <p className="text-gothic text-2xl tracking-[0.4em] text-muted-foreground">
-            {item.system ?? "Battle"} · resolved
+  if (item.kind === "effect") {
+    return (
+      <div className="shrink-0">
+        <p className="text-gothic text-2xl tracking-[0.4em] text-accent capitalize">
+          {String(item.category ?? "").replace("_", " ")} · turn {item.turn}
+        </p>
+        <h2 className="mt-3 text-6xl text-foreground">{item.title}</h2>
+      </div>
+    );
+  }
+
+  return (
+    <div className="shrink-0">
+      <p className="text-gothic text-2xl tracking-[0.4em] text-muted-foreground">
+        {item.system ?? "Battle"} · resolved
+      </p>
+      <h2 className="mt-3 text-6xl text-foreground">{item.title}</h2>
+      {item.mission && <p className="mt-2 text-3xl text-muted-foreground">{item.mission}</p>}
+    </div>
+  );
+}
+
+function Trailer({ item }: { item: DisplayItem }) {
+  if (item.kind !== "match") return null;
+  return (
+    <ul className="mt-6 shrink-0 space-y-3">
+      {(item.participants ?? []).map((participant, i) => (
+        <li key={i} className="flex items-baseline gap-5 text-3xl">
+          <span className="text-gothic" style={{ color: participant.faction_colour ?? undefined }}>
+            {participant.player}
+          </span>
+          <span className="text-muted-foreground capitalize">{participant.role}</span>
+          <span className="text-accent capitalize">{participant.outcome ?? ""}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* ------------------------------------------------------------- body pages */
+
+const BODY_CLASS = "dispatch whitespace-pre-wrap leading-relaxed text-muted-foreground";
+
+/**
+ * Splits the body into screenfuls that actually fit, measuring against the
+ * real stage height. Nothing is ever clipped, truncated or scrolled.
+ */
+function BodyPages({
+  text,
+  className,
+  reduceMotion,
+  onDone,
+}: {
+  text: string;
+  className: string;
+  reduceMotion: boolean;
+  onDone: () => void;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const [pages, setPages] = useState<string[][]>([]);
+  const [fontPx, setFontPx] = useState(30);
+  const [page, setPage] = useState(0);
+
+  useLayoutEffect(() => {
+    const node = host.current;
+    if (!node) return;
+    const paragraphs = text
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (paragraphs.length === 0) {
+      setPages([]);
+      return;
+    }
+
+    const available = node.clientHeight;
+    let size = 30;
+    let laid = layout(node, paragraphs, available, size);
+    // A single paragraph too tall for the stage: shrink up to 20% before we
+    // resort to breaking it mid-sentence.
+    if (laid.split) {
+      size = 24;
+      laid = layout(node, paragraphs, available, size);
+    }
+    setFontPx(size);
+    setPages(laid.pages);
+    setPage(0);
+  }, [text]);
+
+  useEffect(() => {
+    if (pages.length === 0) return;
+    const timer = setTimeout(() => {
+      if (page + 1 < pages.length) setPage(page + 1);
+      else onDone();
+    }, PAGE_MS);
+    return () => clearTimeout(timer);
+  }, [page, pages, onDone]);
+
+  // Nothing measurable to page through: hold once, then move on.
+  useEffect(() => {
+    if (pages.length > 0) return;
+    const timer = setTimeout(onDone, PAGE_MS);
+    return () => clearTimeout(timer);
+  }, [pages, onDone]);
+
+  const current = pages[page] ?? [];
+
+  return (
+    <div ref={host} className={`relative overflow-hidden ${className}`}>
+      <div
+        key={page}
+        className={reduceMotion ? "" : "page-fade"}
+        style={{ fontSize: `${fontPx}px` }}
+      >
+        {current.map((paragraph, i) => (
+          <p key={i} className={`${BODY_CLASS} ${i > 0 ? "mt-4" : ""}`}>
+            {paragraph}
           </p>
-          <h2 className="mt-3 text-6xl text-foreground">{item.title}</h2>
-          {item.mission && <p className="mt-2 text-3xl text-muted-foreground">{item.mission}</p>}
-          <ul className="mt-6 space-y-3">
-            {(item.participants ?? []).map((participant, i) => (
-              <li key={i} className="flex items-baseline gap-5 text-3xl">
-                <span
-                  className="text-gothic"
-                  style={{ color: participant.faction_colour ?? undefined }}
-                >
-                  {participant.player}
-                </span>
-                <span className="text-muted-foreground capitalize">{participant.role}</span>
-                <span className="text-accent capitalize">{participant.outcome ?? ""}</span>
-              </li>
-            ))}
-          </ul>
+        ))}
+      </div>
+
+      {pages.length > 1 && (
+        <p className="absolute right-1 bottom-0 text-base text-muted-foreground/60">
+          {page + 1} / {pages.length}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Measures paragraphs against the real stage height and cuts them into pages. */
+function layout(host: HTMLElement, paragraphs: string[], available: number, fontPx: number) {
+  const ruler = document.createElement("div");
+  ruler.style.cssText = `position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;width:${host.clientWidth}px;font-size:${fontPx}px;`;
+  host.appendChild(ruler);
+
+  const fits = (lines: string[]) => {
+    ruler.innerHTML = "";
+    lines.forEach((line, i) => {
+      const p = document.createElement("p");
+      p.className = `${BODY_CLASS} ${i > 0 ? "mt-4" : ""}`;
+      p.textContent = line;
+      ruler.appendChild(p);
+    });
+    return ruler.scrollHeight <= available;
+  };
+
+  const pages: string[][] = [];
+  let current: string[] = [];
+  let split = false;
+
+  const pushCurrent = () => {
+    if (current.length > 0) pages.push(current);
+    current = [];
+  };
+
+  for (const paragraph of paragraphs) {
+    if (fits([...current, paragraph])) {
+      current.push(paragraph);
+      continue;
+    }
+    pushCurrent();
+    if (fits([paragraph])) {
+      current = [paragraph];
+      continue;
+    }
+    // Last resort: break this paragraph across pages on word boundaries.
+    split = true;
+    const words = paragraph.split(/\s+/);
+    let chunk: string[] = [];
+    for (const word of words) {
+      if (chunk.length > 0 && !fits([[...chunk, word].join(" ")])) {
+        pages.push([chunk.join(" ")]);
+        chunk = [word];
+      } else {
+        chunk.push(word);
+      }
+    }
+    if (chunk.length > 0) current = [chunk.join(" ")];
+  }
+  pushCurrent();
+
+  host.removeChild(ruler);
+  return { pages: pages.length > 0 ? pages : [paragraphs], split };
+}
+
+/* ------------------------------------------------------------------ media */
+
+/**
+ * Fills the stage with the hero item and drifts slowly across it, so an image
+ * of any shape never letterboxes. Video that a TV refuses to autoplay falls
+ * back to its first frame and is treated as a still — never a play button.
+ */
+function HeroLayer({
+  media,
+  index,
+  reduceMotion,
+}: {
+  media: NonNullable<DisplayItem["hero"]>;
+  index: number;
+  reduceMotion: boolean;
+}) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [portrait, setPortrait] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const node = video.current;
+    if (!node) return;
+    node.muted = true;
+    void (async () => {
+      try {
+        await node.play();
+      } catch {
+        // Autoplay blocked: hold the first frame and pan it like a still.
+        node.pause();
+        try {
+          node.currentTime = 0.05;
+        } catch {
+          /* some sources refuse a seek; the poster frame is fine */
+        }
+      }
+    })();
+  }, [media.url]);
+
+  if (!media.url || failed) {
+    return (
+      <div className="absolute inset-0 flex items-center justify-center p-10">
+        <p className="dispatch max-w-[80%] text-center text-3xl text-muted-foreground">
+          {media.alt_text ?? media.caption ?? ""}
+        </p>
+      </div>
+    );
+  }
+
+  const pan = reduceMotion
+    ? ""
+    : `ken ${portrait ? "ken-v" : index % 2 === 0 ? "ken-a" : "ken-b"}`;
+  const fit = reduceMotion ? "object-contain" : "object-cover";
+  const style = { ["--kb" as string]: `${PAGE_MS}ms` } as React.CSSProperties;
+
+  return (
+    <div className="absolute inset-0 overflow-hidden">
+      {media.kind === "video" ? (
+        <video
+          ref={video}
+          src={media.url}
+          muted
+          playsInline
+          loop
+          preload="auto"
+          className={`h-full w-full ${fit} ${pan}`}
+          style={style}
+          onError={() => setFailed(true)}
+          onLoadedMetadata={(e) =>
+            setPortrait(e.currentTarget.videoHeight > e.currentTarget.videoWidth)
+          }
+        />
+      ) : media.kind === "audio" ? (
+        <div className="flex h-full w-full items-center justify-center">
+          <p className="dispatch text-3xl text-muted-foreground">
+            {media.caption ?? media.alt_text ?? "Vox transmission"}
+          </p>
         </div>
+      ) : (
+        <img
+          src={media.url}
+          alt={media.alt_text ?? media.caption ?? ""}
+          className={`h-full w-full ${fit} ${pan}`}
+          style={style}
+          onError={() => setFailed(true)}
+          onLoad={(e) =>
+            setPortrait(e.currentTarget.naturalHeight > e.currentTarget.naturalWidth)
+          }
+        />
       )}
     </div>
   );
@@ -362,12 +706,15 @@ function Stage({
 
 function RevealStage({ item, reduceMotion }: { item: RevealItem; reduceMotion: boolean }) {
   return (
-    <div key={item.score_event_id} className={reduceMotion ? "" : "display-in"}>
+    <div
+      key={item.score_event_id}
+      className={`flex min-h-0 flex-1 flex-col justify-center ${reduceMotion ? "" : "display-in"}`}
+    >
       <p className="text-gothic text-3xl tracking-[0.5em] text-accent">Sealed orders unsealed</p>
       <h2 className="mt-4 text-6xl text-foreground xl:text-7xl">{item.title}</h2>
       {item.body && (
-        <p className="dispatch mt-6 text-3xl leading-relaxed text-muted-foreground">
-          {item.body.slice(0, 600)}
+        <p className="dispatch mt-6 line-clamp-4 text-3xl leading-relaxed text-muted-foreground">
+          {item.body}
         </p>
       )}
       <p className="mt-8 text-4xl" style={{ color: item.faction_colour ?? undefined }}>
