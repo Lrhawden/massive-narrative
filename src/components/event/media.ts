@@ -30,23 +30,73 @@ export type SenderRow = {
   faction_id: string | null;
 };
 
-function kindFor(file: File): MediaRow["kind"] {
-  if (file.type === "image/gif") return "gif";
-  if (file.type.startsWith("image/")) return "image";
-  if (file.type.startsWith("video/")) return "video";
-  if (file.type.startsWith("audio/")) return "audio";
+const EXT_MIME: Record<string, string> = {
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+  m4v: "video/mp4",
+  m4a: "audio/mp4",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  ogg: "audio/ogg",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  gif: "image/gif",
+  webp: "image/webp",
+};
+
+/** Best-known MIME type for a file, inferred from the extension when the browser gives none. */
+export function resolveMimeType(file: File) {
+  const declared = file.type?.trim();
+  if (declared && declared !== "application/octet-stream") return declared;
+  const ext = file.name.includes(".") ? file.name.split(".").pop()!.toLowerCase() : "";
+  return EXT_MIME[ext] ?? declared ?? "application/octet-stream";
+}
+
+export function kindForMime(mime: string): MediaRow["kind"] {
+  if (mime === "image/gif") return "gif";
+  if (mime.startsWith("image/")) return "image";
+  if (mime.startsWith("video/")) return "video";
+  if (mime.startsWith("audio/")) return "audio";
   return "image";
 }
 
-/** Reads pixel size for images and duration for video/audio, best effort. */
+function kindFor(file: File): MediaRow["kind"] {
+  return kindForMime(resolveMimeType(file));
+}
+
+/** "probably" | "maybe" | "" — whether this browser claims it can decode the type. */
+export function canPlayMime(mime: string | null | undefined) {
+  if (!mime) return "";
+  if (typeof document === "undefined") return "";
+  const el = document.createElement(mime.startsWith("audio/") ? "audio" : "video");
+  try {
+    return el.canPlayType(mime);
+  } catch {
+    return "";
+  }
+}
+
+export const UNPLAYABLE_MESSAGE =
+  "This browser can't play this file — it's probably HEVC/H.265. Convert to H.264 MP4 and try again.";
+
+const PROBE_TIMEOUT_MS = 10_000;
+
+/** Reads pixel size for images and duration for video/audio, best effort. Never hangs. */
 async function probe(file: File, kind: string) {
   const url = URL.createObjectURL(file);
   try {
     if (kind === "image" || kind === "gif") {
       const size = await new Promise<{ width: number; height: number } | null>((resolve) => {
+        const timer = setTimeout(() => resolve(null), PROBE_TIMEOUT_MS);
+        const done = (value: { width: number; height: number } | null) => {
+          clearTimeout(timer);
+          resolve(value);
+        };
         const img = new Image();
-        img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
-        img.onerror = () => resolve(null);
+        img.onload = () => done({ width: img.naturalWidth, height: img.naturalHeight });
+        img.onerror = () => done(null);
         img.src = url;
       });
       return { width: size?.width ?? null, height: size?.height ?? null, duration_ms: null };
@@ -54,13 +104,19 @@ async function probe(file: File, kind: string) {
     const el = document.createElement(kind === "audio" ? "audio" : "video");
     const meta = await new Promise<{ duration: number; width: number; height: number } | null>(
       (resolve) => {
+        const timer = setTimeout(() => resolve(null), PROBE_TIMEOUT_MS);
+        const done = (value: { duration: number; width: number; height: number } | null) => {
+          clearTimeout(timer);
+          resolve(value);
+        };
+        el.preload = "metadata";
         el.onloadedmetadata = () =>
-          resolve({
+          done({
             duration: el.duration,
             width: (el as HTMLVideoElement).videoWidth ?? 0,
             height: (el as HTMLVideoElement).videoHeight ?? 0,
           });
-        el.onerror = () => resolve(null);
+        el.onerror = () => done(null);
         el.src = url;
       },
     );
@@ -69,22 +125,37 @@ async function probe(file: File, kind: string) {
       height: meta?.height || null,
       duration_ms:
         meta && Number.isFinite(meta.duration) ? Math.round(meta.duration * 1000) : null,
+      ok: Boolean(meta),
     };
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
+/**
+ * For video/audio: refuse files this browser cannot decode, so an undecodable
+ * file is caught before it lands on a projector.
+ */
+async function assertPlayable(file: File, kind: string, mime: string) {
+  if (kind !== "video" && kind !== "audio") return probe(file, kind);
+  if (canPlayMime(mime) === "") throw new Error(UNPLAYABLE_MESSAGE);
+  const details = await probe(file, kind);
+  if ("ok" in details && details.ok === false) throw new Error(UNPLAYABLE_MESSAGE);
+  return details;
+}
+
 /** Uploads a file into the event's folder and records it in the media library. */
 export async function uploadMedia(eventId: string, file: File, alt?: string) {
-  const kind = kindFor(file);
-  const details = await probe(file, kind);
+  const mime = resolveMimeType(file);
+  const kind = kindForMime(mime);
+  const probed = await assertPlayable(file, kind, mime);
+  const { width, height, duration_ms } = probed;
   const extension = file.name.includes(".") ? file.name.split(".").pop() : "bin";
   const path = `${eventId}/${crypto.randomUUID()}.${extension}`;
 
   const { error: uploadError } = await supabase.storage
     .from(MEDIA_BUCKET)
-    .upload(path, file, file.type ? { contentType: file.type } : undefined);
+    .upload(path, file, { contentType: mime });
   if (uploadError) throw uploadError;
 
   const { data: user } = await supabase.auth.getUser();
@@ -95,10 +166,12 @@ export async function uploadMedia(eventId: string, file: File, alt?: string) {
       uploaded_by: user.user?.id ?? null,
       storage_path: path,
       kind,
-      mime_type: file.type || null,
+      mime_type: mime,
       file_size: file.size,
       alt_text: alt?.trim() || null,
-      ...details,
+      width,
+      height,
+      duration_ms,
     })
     .select("*")
     .single();
@@ -119,14 +192,15 @@ export function isPlaceholder(row: MediaRow) {
 
 /** Attaches a file to an existing placeholder row instead of creating a new one. */
 export async function attachFileToMedia(row: MediaRow, file: File) {
-  const kind = kindFor(file);
-  const details = await probe(file, kind);
+  const mime = resolveMimeType(file);
+  const kind = kindForMime(mime);
+  const { width, height, duration_ms } = await assertPlayable(file, kind, mime);
   const extension = file.name.includes(".") ? file.name.split(".").pop() : "bin";
   const path = `${row.event_id}/${crypto.randomUUID()}.${extension}`;
 
   const { error: uploadError } = await supabase.storage
     .from(MEDIA_BUCKET)
-    .upload(path, file, file.type ? { contentType: file.type } : undefined);
+    .upload(path, file, { contentType: mime });
   if (uploadError) throw uploadError;
 
   const { error } = await supabase
@@ -135,12 +209,47 @@ export async function attachFileToMedia(row: MediaRow, file: File) {
       storage_path: path,
       pending_upload: false,
       kind,
-      mime_type: file.type || null,
+      mime_type: mime,
       file_size: file.size,
-      ...details,
+      width,
+      height,
+      duration_ms,
     })
     .eq("id", row.id);
   if (error) throw error;
+}
+
+/** True when a row's stored content type is missing or generic and needs repair. */
+export function needsContentTypeFix(row: MediaRow) {
+  if (isPlaceholder(row)) return false;
+  return !row.mime_type || row.mime_type === "application/octet-stream";
+}
+
+/**
+ * Re-uploads the existing file with the correct content type. Throws when the
+ * stored object can no longer be fetched, so the UI can ask for a re-upload.
+ */
+export async function fixContentType(row: MediaRow) {
+  if (!row.storage_path) throw new Error("This item has no file yet — upload one instead.");
+  const { data, error } = await supabase.storage.from(MEDIA_BUCKET).download(row.storage_path);
+  if (error || !data) throw new Error("The original file can't be fetched — please re-upload it.");
+  const ext = row.storage_path.includes(".")
+    ? row.storage_path.split(".").pop()!.toLowerCase()
+    : "";
+  const mime = EXT_MIME[ext];
+  if (!mime) throw new Error("The file type can't be worked out — please re-upload it.");
+
+  const { error: uploadError } = await supabase.storage
+    .from(MEDIA_BUCKET)
+    .upload(row.storage_path, data, { contentType: mime, upsert: true });
+  if (uploadError) throw uploadError;
+
+  const { error: updateError } = await supabase
+    .from("media")
+    .update({ mime_type: mime, kind: kindForMime(mime) })
+    .eq("id", row.id);
+  if (updateError) throw updateError;
+  return mime;
 }
 
 export function useEventMedia(eventId: string | undefined) {
