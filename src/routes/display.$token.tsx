@@ -315,6 +315,21 @@ function stageMediaFor(item: DisplayItem) {
   return attachments.find((entry) => entry.kind === "image" || entry.kind === "gif") ?? null;
 }
 
+/**
+ * A still to stand in for a clip a screen refuses to decode, so the stage keeps
+ * a picture rather than dropping to bare text.
+ */
+function stillMediaFor(item: DisplayItem, chosen: DisplayItem["hero"] | null) {
+  if (item.kind !== "dispatch") return null;
+  const candidates = [item.hero, ...(item.media ?? [])];
+  return (
+    candidates.find(
+      (entry) =>
+        entry && entry !== chosen && (entry.kind === "image" || entry.kind === "gif") && entry.url,
+    ) ?? null
+  );
+}
+
 /** Items with nothing to show are skipped rather than held on a blank stage. */
 function isRenderable(item: DisplayItem) {
   if (item.kind === "dispatch") return Boolean(item.title || item.body || stageMediaFor(item));
