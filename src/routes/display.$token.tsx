@@ -629,24 +629,48 @@ function HeroLayer({
   const video = useRef<HTMLVideoElement>(null);
   const [portrait, setPortrait] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [stalled, setStalled] = useState(false);
 
   useEffect(() => {
     const node = video.current;
     if (!node) return;
     node.muted = true;
-    void (async () => {
+    let attempts = 0;
+    let gaveUp = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+
+    const tryPlay = async () => {
+      if (gaveUp) return;
       try {
         await node.play();
       } catch {
-        // Autoplay blocked: hold the first frame and pan it like a still.
-        node.pause();
-        try {
-          node.currentTime = 0.05;
-        } catch {
-          /* some sources refuse a seek; the poster frame is fine */
+        // Some TV browsers reject play() before the first frame is ready, or
+        // refuse autoplay entirely. Retry a few times as data arrives; only
+        // then settle for a panned still of the first frame.
+        attempts += 1;
+        if (attempts < 5) {
+          retry = setTimeout(() => void tryPlay(), 800);
+        } else {
+          gaveUp = true;
+          setStalled(true);
+          node.pause();
+          try {
+            node.currentTime = 0.05;
+          } catch {
+            /* some sources refuse a seek; the poster frame is fine */
+          }
         }
       }
-    })();
+    };
+
+    void tryPlay();
+    node.addEventListener("loadeddata", tryPlay);
+    node.addEventListener("canplay", tryPlay);
+    return () => {
+      if (retry) clearTimeout(retry);
+      node.removeEventListener("loadeddata", tryPlay);
+      node.removeEventListener("canplay", tryPlay);
+    };
   }, [media.url]);
 
   if (!media.url || failed) {
