@@ -93,6 +93,11 @@ export function ScoresTab({ eventId, currentTurn }: { eventId: string; currentTu
           <li key={row.id} className="panel flex flex-wrap items-center gap-3 p-4">
             <span className="text-gothic text-xl text-accent">{row.points}</span>
             <span className="flex-1 text-lg text-foreground">
+              {row.sealed && (
+                <span className="text-gothic mr-2 text-base tracking-widest text-accent">
+                  SEALED
+                </span>
+              )}
               {row.factions?.name ?? "—"}
               {row.players?.display_name ? ` · ${row.players.display_name}` : ""}
               {row.reason ? ` — ${row.reason}` : ""}
