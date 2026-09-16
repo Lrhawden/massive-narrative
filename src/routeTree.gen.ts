@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as PlayRouteImport } from './routes/play'
+import { Route as DisplayTokenRouteImport } from './routes/display.$token'
 import { Route as AuthenticatedEventsIndexRouteImport } from './routes/_authenticated/events.index'
 import { Route as AuthenticatedEventsEventIdIndexRouteImport } from './routes/_authenticated/events.$eventId.index'
 import { Route as AuthenticatedEventsEventIdPrintRouteImport } from './routes/_authenticated/events.$eventId.print'
@@ -34,6 +35,11 @@ const AuthRoute = AuthRouteImport.update({
 const PlayRoute = PlayRouteImport.update({
   id: '/play',
   path: '/play',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DisplayTokenRoute = DisplayTokenRouteImport.update({
+  id: '/display/$token',
+  path: '/display/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedEventsIndexRoute =
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/play': typeof PlayRoute
+  '/display/$token': typeof DisplayTokenRoute
   '/events/': typeof AuthenticatedEventsIndexRoute
   '/events/$eventId/print': typeof AuthenticatedEventsEventIdPrintRoute
   '/events/$eventId/': typeof AuthenticatedEventsEventIdIndexRoute
@@ -67,6 +74,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/play': typeof PlayRoute
+  '/display/$token': typeof DisplayTokenRoute
   '/events': typeof AuthenticatedEventsIndexRoute
   '/events/$eventId/print': typeof AuthenticatedEventsEventIdPrintRoute
   '/events/$eventId': typeof AuthenticatedEventsEventIdIndexRoute
@@ -77,6 +85,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/play': typeof PlayRoute
+  '/display/$token': typeof DisplayTokenRoute
   '/_authenticated/events/': typeof AuthenticatedEventsIndexRoute
   '/_authenticated/events/$eventId/print': typeof AuthenticatedEventsEventIdPrintRoute
   '/_authenticated/events/$eventId/': typeof AuthenticatedEventsEventIdIndexRoute
@@ -87,6 +96,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/play'
+    | '/display/$token'
     | '/events/'
     | '/events/$eventId/print'
     | '/events/$eventId/'
@@ -95,6 +105,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/play'
+    | '/display/$token'
     | '/events'
     | '/events/$eventId/print'
     | '/events/$eventId'
@@ -104,6 +115,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/play'
+    | '/display/$token'
     | '/_authenticated/events/'
     | '/_authenticated/events/$eventId/print'
     | '/_authenticated/events/$eventId/'
@@ -114,6 +126,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   PlayRoute: typeof PlayRoute
+  DisplayTokenRoute: typeof DisplayTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -144,6 +157,13 @@ declare module '@tanstack/react-router' {
       path: '/play'
       fullPath: '/play'
       preLoaderRoute: typeof PlayRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/display/$token': {
+      id: '/display/$token'
+      path: '/display/$token'
+      fullPath: '/display/$token'
+      preLoaderRoute: typeof DisplayTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/events/': {
@@ -190,6 +210,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   PlayRoute: PlayRoute,
+  DisplayTokenRoute: DisplayTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
