@@ -634,10 +634,12 @@ function layout(host: HTMLElement, paragraphs: string[], available: number, font
  */
 function HeroLayer({
   media,
+  fallback,
   index,
   reduceMotion,
 }: {
   media: NonNullable<DisplayItem["hero"]>;
+  fallback?: NonNullable<DisplayItem["hero"]> | null;
   index: number;
   reduceMotion: boolean;
 }) {
