@@ -134,6 +134,8 @@ export function DashboardTab({
     <div className="space-y-6">
       <TurnControl eventId={eventId} currentTurn={currentTurn} />
 
+      <DisplayPanel eventId={eventId} status={status} />
+
       <section className="panel p-5">
         <h2 className="text-xl text-foreground">Live scores</h2>
         <ul className="mt-4 space-y-4">
