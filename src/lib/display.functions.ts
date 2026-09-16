@@ -129,5 +129,16 @@ export const getDisplayFeed = createServerFn({ method: "GET" })
       }
     }
 
+    console.log(
+      "DISPLAY_DEBUG",
+      JSON.stringify(
+        payload.timeline
+          .filter((i) => (i.title ?? "").toLowerCase().includes("video"))
+          .map((i) => ({
+            t: i.title,
+            media: (i.media ?? []).map((m) => [m.kind, Boolean(m.url)]),
+          })),
+      ),
+    );
     return payload;
   });
