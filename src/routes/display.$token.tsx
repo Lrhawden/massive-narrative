@@ -689,6 +689,7 @@ function HeroLayer({
   }, [media.url]);
 
   if (!media.url || failed) {
+    console.warn("HERO_DEBUG", JSON.stringify(media), failed);
     return (
       <div className="absolute inset-0 flex items-center justify-center p-10">
         <p className="dispatch max-w-[80%] text-center text-3xl text-muted-foreground">
