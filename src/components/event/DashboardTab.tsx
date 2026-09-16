@@ -18,10 +18,12 @@ import { useEventFactions } from "./hooks";
 export function DashboardTab({
   eventId,
   currentTurn,
+  status,
   onOpenApprovals,
 }: {
   eventId: string;
   currentTurn: number;
+  status: string;
   onOpenApprovals: () => void;
 }) {
   const queryClient = useQueryClient();
