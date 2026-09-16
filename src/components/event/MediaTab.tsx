@@ -10,8 +10,11 @@ import { Label } from "@/components/ui/label";
 import { MediaAttachments } from "./MediaAttachments";
 import {
   attachFileToMedia,
+  canPlayMime,
   deleteMedia,
+  fixContentType,
   isPlaceholder,
+  needsContentTypeFix,
   uploadMedia,
   useEventMedia,
   type MediaRow,
@@ -90,6 +93,8 @@ function MediaCard({ row, onRemove }: { row: MediaRow; onRemove: () => void }) {
   const [alt, setAlt] = useState(row.alt_text ?? "");
   const attachInput = useRef<HTMLInputElement>(null);
   const placeholder = isPlaceholder(row);
+  const playable = row.kind === "video" || row.kind === "audio" ? canPlayMime(row.mime_type) : null;
+  const needsFix = needsContentTypeFix(row);
 
   const attach = useMutation({
     mutationFn: (file: File) => attachFileToMedia(row, file),
@@ -100,6 +105,15 @@ function MediaCard({ row, onRemove }: { row: MediaRow; onRemove: () => void }) {
     onError: (error: Error) => toast.error(error.message),
   });
 
+
+  const fix = useMutation({
+    mutationFn: () => fixContentType(row),
+    onSuccess: (mime) => {
+      toast.success(`Content type set to ${mime}.`);
+      queryClient.invalidateQueries({ queryKey: ["media", row.event_id] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
 
   const save = useMutation({
     mutationFn: async () => {
@@ -125,6 +139,30 @@ function MediaCard({ row, onRemove }: { row: MediaRow; onRemove: () => void }) {
         {row.duration_ms ? ` · ${Math.round(row.duration_ms / 1000)}s` : ""}
         {placeholder ? " · awaiting file" : ""}
       </p>
+      {!placeholder && (row.kind === "video" || row.kind === "audio") && (
+        <p className="mt-1 flex flex-wrap items-center gap-2 text-base text-muted-foreground">
+          <span>{row.mime_type ?? "type unknown"}</span>
+          <span
+            className={`rounded px-2 py-0.5 text-sm ${
+              playable ? "bg-accent/20 text-accent" : "bg-destructive/20 text-destructive"
+            }`}
+          >
+            {playable ? "playable" : "not playable"}
+          </span>
+        </p>
+      )}
+      {needsFix && (
+        <div className="mt-3">
+          <Button
+            variant="outline"
+            className="h-12 w-full text-base sm:w-auto"
+            disabled={fix.isPending}
+            onClick={() => fix.mutate()}
+          >
+            {fix.isPending ? "Fixing…" : "Fix content type"}
+          </Button>
+        </div>
+      )}
       <MediaAttachments items={[{ ...row, caption: null }]} />
       {placeholder && (
         <>
