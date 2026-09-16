@@ -85,6 +85,13 @@
       "when": 1789538271798,
       "tag": "0011_sealed_scoring_and_display_screen",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1789541292543,
+      "tag": "0012_fix_display_token_generation",
+      "breakpoints": true
     }
   ]
 }
