@@ -144,24 +144,43 @@ function PlayerScreen() {
   });
 
 
+  // Sealed rows count towards the tally but arrive with their reason stripped
+  // out by the database, so nothing about a secret order leaks here.
   const standings = useQuery({
     queryKey: ["player-standings", eventId],
     enabled: Boolean(eventId),
     queryFn: async () => {
-      const [{ data: factions, error: fErr }, { data: scores, error: sErr }] = await Promise.all([
+      const [{ data: factions, error: fErr }, { data: rows, error: sErr }] = await Promise.all([
         supabase.from("factions").select("id, name, colour").eq("event_id", eventId!),
-        supabase.from("score_events").select("faction_id, points"),
+        supabase.rpc("player_score_feed"),
       ]);
       if (fErr) throw fErr;
       if (sErr) throw sErr;
-      return (factions ?? [])
+      const scores = (rows ?? []) as unknown as {
+        id: string;
+        faction_id: string | null;
+        points: number;
+        released_on_turn: number | null;
+        sealed: boolean;
+        reason: string | null;
+      }[];
+      const tally = (factions ?? [])
         .map((faction) => ({
           ...faction,
-          total: (scores ?? [])
+          total: scores
             .filter((row) => row.faction_id === faction.id)
             .reduce((sum, row) => sum + (row.points ?? 0), 0),
         }))
         .sort((a, b) => b.total - a.total);
+      const names = new Map((factions ?? []).map((f) => [f.id, f]));
+      return {
+        tally,
+        rows: scores.map((row) => ({
+          ...row,
+          factionName: row.faction_id ? (names.get(row.faction_id)?.name ?? null) : null,
+          factionColour: row.faction_id ? (names.get(row.faction_id)?.colour ?? null) : null,
+        })),
+      };
     },
   });
 
