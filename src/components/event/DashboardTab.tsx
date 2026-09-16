@@ -13,15 +13,18 @@ import { PostComposer } from "./PostComposer";
 import { DispatchBody } from "./DispatchBody";
 import { MediaAttachments } from "./MediaAttachments";
 import { SenderBadge } from "./SenderBadge";
+import { DisplayPanel } from "./DisplayPanel";
 import { useEventFactions } from "./hooks";
 
 export function DashboardTab({
   eventId,
   currentTurn,
+  status,
   onOpenApprovals,
 }: {
   eventId: string;
   currentTurn: number;
+  status: string;
   onOpenApprovals: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -130,6 +133,8 @@ export function DashboardTab({
   return (
     <div className="space-y-6">
       <TurnControl eventId={eventId} currentTurn={currentTurn} />
+
+      <DisplayPanel eventId={eventId} status={status} />
 
       <section className="panel p-5">
         <h2 className="text-xl text-foreground">Live scores</h2>

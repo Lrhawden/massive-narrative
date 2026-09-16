@@ -144,24 +144,43 @@ function PlayerScreen() {
   });
 
 
+  // Sealed rows count towards the tally but arrive with their reason stripped
+  // out by the database, so nothing about a secret order leaks here.
   const standings = useQuery({
     queryKey: ["player-standings", eventId],
     enabled: Boolean(eventId),
     queryFn: async () => {
-      const [{ data: factions, error: fErr }, { data: scores, error: sErr }] = await Promise.all([
+      const [{ data: factions, error: fErr }, { data: rows, error: sErr }] = await Promise.all([
         supabase.from("factions").select("id, name, colour").eq("event_id", eventId!),
-        supabase.from("score_events").select("faction_id, points"),
+        supabase.rpc("player_score_feed"),
       ]);
       if (fErr) throw fErr;
       if (sErr) throw sErr;
-      return (factions ?? [])
+      const scores = (rows ?? []) as unknown as {
+        id: string;
+        faction_id: string | null;
+        points: number;
+        released_on_turn: number | null;
+        sealed: boolean;
+        reason: string | null;
+      }[];
+      const tally = (factions ?? [])
         .map((faction) => ({
           ...faction,
-          total: (scores ?? [])
+          total: scores
             .filter((row) => row.faction_id === faction.id)
             .reduce((sum, row) => sum + (row.points ?? 0), 0),
         }))
         .sort((a, b) => b.total - a.total);
+      const names = new Map((factions ?? []).map((f) => [f.id, f]));
+      return {
+        tally,
+        rows: scores.map((row) => ({
+          ...row,
+          factionName: row.faction_id ? (names.get(row.faction_id)?.name ?? null) : null,
+          factionColour: row.faction_id ? (names.get(row.faction_id)?.colour ?? null) : null,
+        })),
+      };
     },
   });
 
@@ -384,11 +403,11 @@ function PlayerScreen() {
         </section>
       )}
 
-      {(standings.data?.length ?? 0) > 0 && (
+      {(standings.data?.tally.length ?? 0) > 0 && (
         <section className="mt-10">
           <h2 className="text-2xl text-foreground">Standings</h2>
           <ul className="mt-4 space-y-2">
-            {standings.data?.map((faction) => (
+            {standings.data?.tally.map((faction) => (
               <li key={faction.id} className="panel flex items-center gap-4 p-4">
                 <span
                   className="size-6 shrink-0 rounded-full border border-border"
@@ -400,6 +419,32 @@ function PlayerScreen() {
               </li>
             ))}
           </ul>
+
+          {(standings.data?.rows.length ?? 0) > 0 && (
+            <ul className="mt-4 space-y-2">
+              {standings.data?.rows.map((row) => (
+                <li key={row.id} className="flex items-center gap-3 px-1 text-base">
+                  <span
+                    className="size-3 shrink-0 rounded-full"
+                    style={{ backgroundColor: row.factionColour ?? "transparent" }}
+                    aria-hidden
+                  />
+                  <span className="text-muted-foreground">{row.factionName ?? "—"}</span>
+                  <span className="text-gothic text-accent">{row.points}</span>
+                  <span
+                    className={
+                      row.sealed
+                        ? "text-gothic flex-1 tracking-widest text-muted-foreground/80"
+                        : "flex-1 text-muted-foreground"
+                    }
+                  >
+                    {row.sealed ? "SEALED ORDERS" : (row.reason ?? "—")}
+                  </span>
+                  <span className="text-muted-foreground/70">Turn {row.released_on_turn}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 
