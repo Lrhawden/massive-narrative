@@ -300,9 +300,24 @@ function DisplayScreen() {
   );
 }
 
+/**
+ * The one piece of media the stage fills itself with. A moving clip always wins
+ * over a still, whether it was set as the hero or simply attached, so uploaded
+ * video plays on the big screen instead of sitting unseen behind a photo.
+ */
+function stageMediaFor(item: DisplayItem) {
+  if (item.kind !== "dispatch") return null;
+  const attachments = item.media ?? [];
+  if (item.hero?.kind === "video") return item.hero;
+  const clip = attachments.find((entry) => entry.kind === "video");
+  if (clip) return clip;
+  if (item.hero) return item.hero;
+  return attachments.find((entry) => entry.kind === "image" || entry.kind === "gif") ?? null;
+}
+
 /** Items with nothing to show are skipped rather than held on a blank stage. */
 function isRenderable(item: DisplayItem) {
-  if (item.kind === "dispatch") return Boolean(item.title || item.body || item.hero);
+  if (item.kind === "dispatch") return Boolean(item.title || item.body || stageMediaFor(item));
   if (item.kind === "score") return typeof item.points === "number";
   if (item.kind === "effect") return Boolean(item.title);
   if (item.kind === "match") return Boolean(item.title);
@@ -325,7 +340,7 @@ function Stage({
   onDone: () => void;
 }) {
   const body = bodyTextFor(item);
-  const hero = item.kind === "dispatch" ? (item.hero ?? null) : null;
+  const hero = stageMediaFor(item);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg">
@@ -674,6 +689,7 @@ function HeroLayer({
   }, [media.url]);
 
   if (!media.url || failed) {
+    console.warn("HERO_DEBUG", JSON.stringify(media), failed);
     return (
       <div className="absolute inset-0 flex items-center justify-center p-10">
         <p className="dispatch max-w-[80%] text-center text-3xl text-muted-foreground">

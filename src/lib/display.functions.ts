@@ -29,6 +29,7 @@ export type DisplayItem = {
   reveal_delay_ms?: number;
   sender?: DisplaySender | null;
   hero?: DisplayMedia | null;
+  media?: DisplayMedia[];
   sealed?: boolean;
   points?: number;
   reason?: string | null;
@@ -100,6 +101,9 @@ export const getDisplayFeed = createServerFn({ method: "GET" })
     for (const item of payload.timeline) {
       if (item.hero?.storage_path) paths.add(item.hero.storage_path);
       if (item.sender?.avatar?.storage_path) paths.add(item.sender.avatar.storage_path);
+      for (const attachment of item.media ?? []) {
+        if (attachment.storage_path) paths.add(attachment.storage_path);
+      }
     }
 
     if (paths.size > 0) {
@@ -117,8 +121,24 @@ export const getDisplayFeed = createServerFn({ method: "GET" })
         if (item.sender?.avatar?.storage_path) {
           item.sender.avatar.url = map.get(item.sender.avatar.storage_path) ?? null;
         }
+        for (const attachment of item.media ?? []) {
+          if (attachment.storage_path) {
+            attachment.url = map.get(attachment.storage_path) ?? null;
+          }
+        }
       }
     }
 
+    console.log(
+      "DISPLAY_DEBUG",
+      JSON.stringify(
+        payload.timeline
+          .filter((i) => (i.title ?? "").toLowerCase().includes("video"))
+          .map((i) => ({
+            t: i.title,
+            media: (i.media ?? []).map((m) => [m.kind, Boolean(m.url)]),
+          })),
+      ),
+    );
     return payload;
   });
