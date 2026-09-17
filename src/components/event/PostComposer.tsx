@@ -22,6 +22,8 @@ import { MediaAttachments } from "./MediaAttachments";
 import { SenderBadge } from "./SenderBadge";
 import { useEventFactions, useEventPlayers } from "./hooks";
 import { uploadMedia, useEventMedia, useEventSenders, type MediaRow } from "./media";
+import { describeSchedule, fromLocalInput } from "./postLifecycle";
+
 
 
 const targets = [
@@ -55,7 +57,14 @@ export function PostComposer({
   const [hero, setHero] = useState<MediaRow | null>(null);
   const [revealMode, setRevealMode] = useState("instant");
   const [revealDelay, setRevealDelay] = useState("2500");
-  const [scheduleTurn, setScheduleTurn] = useState(String(currentTurn + 1));
+  const [releaseMode, setReleaseMode] = useState<"now" | "turn" | "time">("now");
+  const [releaseTurn, setReleaseTurn] = useState(String(currentTurn + 1));
+  const [releaseAt, setReleaseAt] = useState("");
+  const [expiryMode, setExpiryMode] = useState<"never" | "turn" | "time">("never");
+  const [expiryTurn, setExpiryTurn] = useState(String(currentTurn + 2));
+  const [expiryAt, setExpiryAt] = useState("");
+  const [pinned, setPinned] = useState(false);
+
   const [preview, setPreview] = useState(false);
 
   const sender = senders.data?.find((row) => row.id === senderId);
@@ -88,14 +97,37 @@ export function PostComposer({
   }
 
   const save = useMutation({
-    mutationFn: async (mode: "now" | "schedule") => {
+    mutationFn: async () => {
       if (!title.trim()) throw new Error("Give the dispatch a title.");
       if (targetType === "faction" && !factionId) throw new Error("Choose a faction.");
       if (targetType === "player" && !playerId) throw new Error("Choose a player.");
-      const fires = Number(scheduleTurn);
-      if (mode === "schedule" && (!Number.isFinite(fires) || fires <= currentTurn)) {
-        throw new Error(`Schedule for a turn after ${currentTurn}.`);
+
+      const fires = releaseMode === "turn" ? Number(releaseTurn) : null;
+      if (releaseMode === "turn" && (!Number.isFinite(fires!) || fires! <= currentTurn)) {
+        throw new Error(`Choose a release turn after ${currentTurn}.`);
       }
+      const visibleFrom = releaseMode === "time" ? fromLocalInput(releaseAt) : null;
+      if (releaseMode === "time" && !visibleFrom) {
+        throw new Error("Choose the date and time it should be released.");
+      }
+
+      const expiresOnTurn = expiryMode === "turn" ? Number(expiryTurn) : null;
+      if (expiryMode === "turn") {
+        if (!Number.isFinite(expiresOnTurn!)) throw new Error("Choose an expiry turn.");
+        const releaseOn = fires ?? currentTurn;
+        if (expiresOnTurn! <= releaseOn) {
+          throw new Error(`The expiry turn must be after turn ${releaseOn}.`);
+        }
+      }
+      const expiresAt = expiryMode === "time" ? fromLocalInput(expiryAt) : null;
+      if (expiryMode === "time") {
+        if (!expiresAt) throw new Error("Choose the date and time it should expire.");
+        const from = visibleFrom ?? new Date().toISOString();
+        if (new Date(expiresAt) <= new Date(from)) {
+          throw new Error("The expiry time must be after the release time.");
+        }
+      }
+
       const { data: post, error } = await supabase
         .from("posts")
         .insert({
@@ -106,13 +138,22 @@ export function PostComposer({
           hero_media_id: hero?.id ?? null,
           reveal_mode: hero ? revealMode : "instant",
           reveal_delay_ms: Number(revealDelay) || 2500,
-          mode: mode === "now" ? "manual" : "scheduled",
-          fires_on_turn: mode === "now" ? null : fires,
+          mode: releaseMode === "now" ? "manual" : "scheduled",
+          fires_on_turn: fires,
+          visible_from: visibleFrom,
+          expires_on_turn: expiresOnTurn,
+          expires_at: expiresAt,
+          pinned,
           target_type: targetType,
           target_faction_id: targetType === "faction" ? factionId : null,
           target_player_id: targetType === "player" ? playerId : null,
-          status: mode === "now" ? "sent" : "queued",
-          sent_at: mode === "now" ? new Date().toISOString() : null,
+          status: releaseMode === "turn" ? "queued" : "sent",
+          sent_at:
+            releaseMode === "now"
+              ? new Date().toISOString()
+              : releaseMode === "time"
+                ? visibleFrom
+                : null,
         })
         .select("id")
         .single();
@@ -128,19 +169,30 @@ export function PostComposer({
         );
         if (linkError) throw linkError;
       }
-      return mode;
+      return releaseMode;
     },
     onSuccess: (mode) => {
-      toast.success(mode === "now" ? "Dispatch sent." : "Dispatch queued.");
+      toast.success(
+        mode === "now"
+          ? "Dispatch sent."
+          : mode === "turn"
+            ? "Dispatch queued for that turn."
+            : "Dispatch scheduled.",
+      );
       setTitle("");
       setBody("");
       setAttachments([]);
       setHero(null);
       setRevealMode("instant");
+      setPinned(false);
+      setExpiryMode("never");
+      setExpiryAt("");
+      setReleaseAt("");
       queryClient.invalidateQueries({ queryKey: ["posts", eventId] });
     },
     onError: (error: Error) => toast.error(error.message),
   });
+
 
   function wrap(mark: string) {
     setBody((current) => `${current}${mark}text${mark}`);
@@ -472,37 +524,146 @@ export function PostComposer({
             </div>
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="post-turn" className="text-base">
-              Schedule for turn
-            </Label>
-            <Input
-              id="post-turn"
-              className="h-13 text-lg"
-              inputMode="numeric"
-              value={scheduleTurn}
-              onChange={(e) => setScheduleTurn(e.target.value)}
-            />
+        </div>
+
+        <div className="space-y-3 rounded-lg border border-border p-4">
+          <Label className="text-base">Release</Label>
+          <div className="space-y-3">
+            <label className="flex items-center gap-3 text-lg text-foreground">
+              <input
+                type="radio"
+                name="release-mode"
+                className="size-5"
+                checked={releaseMode === "now"}
+                onChange={() => setReleaseMode("now")}
+              />
+              Send now
+            </label>
+            <label className="flex items-center gap-3 text-lg text-foreground">
+              <input
+                type="radio"
+                name="release-mode"
+                className="size-5"
+                checked={releaseMode === "turn"}
+                onChange={() => setReleaseMode("turn")}
+              />
+              On turn
+              <Input
+                className="h-12 w-24 text-lg"
+                inputMode="numeric"
+                aria-label="Release turn"
+                value={releaseTurn}
+                disabled={releaseMode !== "turn"}
+                onChange={(e) => setReleaseTurn(e.target.value)}
+              />
+            </label>
+            <label className="flex flex-wrap items-center gap-3 text-lg text-foreground">
+              <input
+                type="radio"
+                name="release-mode"
+                className="size-5"
+                checked={releaseMode === "time"}
+                onChange={() => setReleaseMode("time")}
+              />
+              At date and time
+              <Input
+                type="datetime-local"
+                className="h-12 text-lg"
+                aria-label="Release date and time"
+                value={releaseAt}
+                disabled={releaseMode !== "time"}
+                onChange={(e) => setReleaseAt(e.target.value)}
+              />
+            </label>
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Button
-            className="h-14 flex-1 text-lg"
-            disabled={save.isPending}
-            onClick={() => save.mutate("now")}
-          >
-            <Send className="mr-2 size-5" aria-hidden /> Send now
-          </Button>
-          <Button
-            variant="outline"
-            className="h-14 flex-1 text-lg"
-            disabled={save.isPending}
-            onClick={() => save.mutate("schedule")}
-          >
-            Schedule for turn {scheduleTurn || "?"}
-          </Button>
+        <div className="space-y-3 rounded-lg border border-border p-4">
+          <Label className="text-base">Expiry</Label>
+          <div className="space-y-3">
+            <label className="flex items-center gap-3 text-lg text-foreground">
+              <input
+                type="radio"
+                name="expiry-mode"
+                className="size-5"
+                checked={expiryMode === "never"}
+                onChange={() => setExpiryMode("never")}
+              />
+              Never
+            </label>
+            <label className="flex items-center gap-3 text-lg text-foreground">
+              <input
+                type="radio"
+                name="expiry-mode"
+                className="size-5"
+                checked={expiryMode === "turn"}
+                onChange={() => setExpiryMode("turn")}
+              />
+              On turn
+              <Input
+                className="h-12 w-24 text-lg"
+                inputMode="numeric"
+                aria-label="Expiry turn"
+                value={expiryTurn}
+                disabled={expiryMode !== "turn"}
+                onChange={(e) => setExpiryTurn(e.target.value)}
+              />
+            </label>
+            <label className="flex flex-wrap items-center gap-3 text-lg text-foreground">
+              <input
+                type="radio"
+                name="expiry-mode"
+                className="size-5"
+                checked={expiryMode === "time"}
+                onChange={() => setExpiryMode("time")}
+              />
+              At date and time
+              <Input
+                type="datetime-local"
+                className="h-12 text-lg"
+                aria-label="Expiry date and time"
+                value={expiryAt}
+                disabled={expiryMode !== "time"}
+                onChange={(e) => setExpiryAt(e.target.value)}
+              />
+            </label>
+            <label className="flex items-center gap-3 text-lg text-foreground">
+              <input
+                type="checkbox"
+                className="size-5"
+                checked={pinned}
+                onChange={(e) => setPinned(e.target.checked)}
+              />
+              Pin — never expires, stays at top of the feed
+            </label>
+          </div>
         </div>
+
+        <p className="text-base text-muted-foreground">
+          {describeSchedule({
+            release: releaseMode,
+            releaseTurn: Number(releaseTurn) || null,
+            releaseAt: fromLocalInput(releaseAt),
+            expiry: expiryMode,
+            expiryTurn: Number(expiryTurn) || null,
+            expiryAt: fromLocalInput(expiryAt),
+            pinned,
+          })}
+        </p>
+
+        <Button
+          className="h-14 w-full text-lg"
+          disabled={save.isPending}
+          onClick={() => save.mutate()}
+        >
+          <Send className="mr-2 size-5" aria-hidden />
+          {releaseMode === "now"
+            ? "Send now"
+            : releaseMode === "turn"
+              ? `Queue for turn ${releaseTurn || "?"}`
+              : "Schedule release"}
+        </Button>
+
       </div>
     </section>
   );
