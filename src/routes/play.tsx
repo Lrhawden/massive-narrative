@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getMatchForSubmission, submitResult } from "@/lib/results.functions";
 import { DispatchReveal } from "@/components/event/HeroReveal";
 import { MediaAttachments } from "@/components/event/MediaAttachments";
+import { useMediaUrls } from "@/components/event/media";
 import { SenderBadge } from "@/components/event/SenderBadge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
