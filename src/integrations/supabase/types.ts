@@ -784,14 +784,19 @@ export type Database = {
       }
       posts: {
         Row: {
+          archived_at: string | null
           author_id: string | null
           body: string | null
           created_at: string
+          deleted_at: string | null
           event_id: string
+          expires_at: string | null
+          expires_on_turn: number | null
           fires_on_turn: number | null
           hero_media_id: string | null
           id: string
           mode: string
+          pinned: boolean
           reveal_delay_ms: number
           reveal_mode: string
           sender_id: string | null
@@ -801,16 +806,22 @@ export type Database = {
           target_player_id: string | null
           target_type: string
           title: string
+          visible_from: string | null
         }
         Insert: {
+          archived_at?: string | null
           author_id?: string | null
           body?: string | null
           created_at?: string
+          deleted_at?: string | null
           event_id: string
+          expires_at?: string | null
+          expires_on_turn?: number | null
           fires_on_turn?: number | null
           hero_media_id?: string | null
           id?: string
           mode?: string
+          pinned?: boolean
           reveal_delay_ms?: number
           reveal_mode?: string
           sender_id?: string | null
@@ -820,16 +831,22 @@ export type Database = {
           target_player_id?: string | null
           target_type?: string
           title: string
+          visible_from?: string | null
         }
         Update: {
+          archived_at?: string | null
           author_id?: string | null
           body?: string | null
           created_at?: string
+          deleted_at?: string | null
           event_id?: string
+          expires_at?: string | null
+          expires_on_turn?: number | null
           fires_on_turn?: number | null
           hero_media_id?: string | null
           id?: string
           mode?: string
+          pinned?: boolean
           reveal_delay_ms?: number
           reveal_mode?: string
           sender_id?: string | null
@@ -839,6 +856,7 @@ export type Database = {
           target_player_id?: string | null
           target_type?: string
           title?: string
+          visible_from?: string | null
         }
         Relationships: [
           {
@@ -1169,6 +1187,7 @@ export type Database = {
       display_feed: { Args: { _token: string }; Returns: Json }
       export_campaign: { Args: { _event_id: string }; Returns: Json }
       generate_login_code: { Args: never; Returns: string }
+      hard_delete_post: { Args: { _post_id: string }; Returns: undefined }
       import_campaign: {
         Args: { _dry_run?: boolean; _event_id: string; _payload: Json }
         Returns: Json
@@ -1201,6 +1220,7 @@ export type Database = {
         Returns: Json
       }
       set_my_portrait: { Args: { _media_id: string }; Returns: undefined }
+      sweep_posts: { Args: { _event_id: string }; Returns: number }
       undo_turn: { Args: { _event_id: string }; Returns: Json }
     }
     Enums: {

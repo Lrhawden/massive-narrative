@@ -10,9 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { TurnControl } from "./TurnControl";
 import { PostComposer } from "./PostComposer";
-import { DispatchBody } from "./DispatchBody";
-import { MediaAttachments } from "./MediaAttachments";
-import { SenderBadge } from "./SenderBadge";
+import { DispatchesPanel } from "./DispatchesPanel";
 import { DisplayPanel } from "./DisplayPanel";
 import { ScoringCapsPanel } from "./ScoringCapsPanel";
 import { useEventFactions } from "./hooks";
@@ -224,9 +222,7 @@ export function DashboardTab({
                 {queuedPosts
                   .filter((post: any) => (post.fires_on_turn ?? currentTurn + 1) === turn)
                   .map((post: any) => (
-                    <li key={post.id}>
-                      <EditablePost post={post} eventId={eventId} label="Dispatch" />
-                    </li>
+                    <li key={post.id}>Dispatch — {post.title}</li>
                   ))}
                 {pending
                   .filter((effect: any) => effect.starts_on_turn === turn)
@@ -239,138 +235,9 @@ export function DashboardTab({
         </div>
       </section>
 
-      <section className="panel p-5">
-        <h2 className="text-xl text-foreground">Sent dispatches</h2>
-        <ul className="mt-4 space-y-4">
-          {sentPosts.length === 0 && (
-            <li className="text-lg text-muted-foreground">Nothing sent yet.</li>
-          )}
-          {sentPosts.map((post: any) => (
-            <li key={post.id} className="rounded-lg border border-border p-4">
-              <p className="text-gothic text-sm text-muted-foreground">
-                {post.target_type === "all" ? "Everyone" : post.target_type}
-              </p>
-              {post.senders && (
-                <div className="mt-2">
-                  <SenderBadge sender={post.senders} avatar={post.senders.avatar} />
-                </div>
-              )}
-              <EditablePost post={post} eventId={eventId} showBody />
-              <MediaAttachments
-                items={[...(post.post_media ?? [])]
-                  .sort((a: any, b: any) => a.position - b.position)
-                  .map((row: any) => row.media)
-                  .filter(Boolean)}
-              />
-            </li>
-          ))}
-        </ul>
-      </section>
+      <DispatchesPanel eventId={eventId} currentTurn={currentTurn} />
+
     </div>
-  );
-}
-
-/** Lets staff correct a dispatch's name (and text) after it was queued or sent. */
-function EditablePost({
-  post,
-  eventId,
-  label,
-  showBody = false,
-}: {
-  post: any;
-  eventId: string;
-  label?: string;
-  showBody?: boolean;
-}) {
-  const queryClient = useQueryClient();
-  const [editing, setEditing] = useState(false);
-  const [title, setTitle] = useState(post.title as string);
-  const [body, setBody] = useState((post.body as string | null) ?? "");
-
-  const save = useMutation({
-    mutationFn: async () => {
-      const { error } = await supabase
-        .from("posts")
-        .update({ title: title.trim(), body: body.trim() || null })
-        .eq("id", post.id);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      toast.success("Dispatch updated.");
-      setEditing(false);
-      queryClient.invalidateQueries({ queryKey: ["posts", eventId] });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-
-  if (editing) {
-    return (
-      <div className="mt-1 space-y-3">
-        <div className="space-y-2">
-          <Label className="text-base" htmlFor={`post-title-${post.id}`}>
-            Name
-          </Label>
-          <Input
-            id={`post-title-${post.id}`}
-            className="h-13 text-lg"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-        </div>
-        <div className="space-y-2">
-          <Label className="text-base" htmlFor={`post-body-${post.id}`}>
-            Text
-          </Label>
-          <Textarea
-            id={`post-body-${post.id}`}
-            className="min-h-24 text-lg"
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-          />
-        </div>
-        <div className="flex gap-3">
-          <Button
-            className="h-13 flex-1 text-lg"
-            disabled={!title.trim() || save.isPending}
-            onClick={() => save.mutate()}
-          >
-            Save
-          </Button>
-          <Button
-            variant="outline"
-            className="h-13 text-lg"
-            onClick={() => {
-              setTitle(post.title as string);
-              setBody((post.body as string | null) ?? "");
-              setEditing(false);
-            }}
-          >
-            Cancel
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <>
-      <div className="flex items-start justify-between gap-3">
-        <h3 className="mt-1 text-lg text-foreground">
-          {label ? `${label} — ` : ""}
-          {post.title}
-        </h3>
-        <Button
-          variant="ghost"
-          className="h-10 shrink-0 px-3 text-base"
-          onClick={() => setEditing(true)}
-        >
-          <Pencil className="mr-2 size-4" aria-hidden /> Edit
-        </Button>
-      </div>
-      {showBody && post.body && (
-        <DispatchBody text={post.body} className="mt-2 text-base text-muted-foreground" />
-      )}
-    </>
   );
 }
 

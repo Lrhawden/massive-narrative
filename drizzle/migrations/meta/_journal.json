@@ -127,6 +127,13 @@
       "when": 1789672242912,
       "tag": "0017_scoring_caps",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1789674615937,
+      "tag": "0018_post_lifecycle_expiry_archive_delete",
+      "breakpoints": true
     }
   ]
 }

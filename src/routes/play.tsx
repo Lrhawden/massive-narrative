@@ -11,6 +11,7 @@ import { DispatchReveal } from "@/components/event/HeroReveal";
 import { MediaAttachments } from "@/components/event/MediaAttachments";
 import { useMediaUrls } from "@/components/event/media";
 import { SenderBadge } from "@/components/event/SenderBadge";
+import { isArchived, isCurrent } from "@/components/event/postLifecycle";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -91,11 +92,14 @@ function PlayerScreen() {
     queryKey: ["player-posts", eventId],
     enabled: Boolean(eventId && playerId),
     queryFn: async () => {
+      // Nudge the housekeeping so time-based releases and expiries land even if
+      // no one on staff is looking at the campaign right now.
+      if (eventId) await supabase.rpc("sweep_posts", { _event_id: eventId });
       const [{ data: posts, error }, { data: reads, error: readError }] = await Promise.all([
         supabase
           .from("posts")
           .select(
-            "id, title, body, target_type, sent_at, created_at, reveal_mode, reveal_delay_ms, hero:media!posts_hero_media_id_fkey(*), senders(name, title, accent_colour, avatar:media(storage_path, alt_text)), post_media(position, media(*))",
+            "id, title, body, target_type, status, sent_at, created_at, reveal_mode, reveal_delay_ms, pinned, fires_on_turn, visible_from, expires_on_turn, expires_at, archived_at, deleted_at, hero:media!posts_hero_media_id_fkey(*), senders(name, title, accent_colour, avatar:media(storage_path, alt_text)), post_media(position, media(*))",
           )
           .eq("status", "sent")
           .order("sent_at", { ascending: false, nullsFirst: false }),
@@ -107,6 +111,7 @@ function PlayerScreen() {
       return (posts ?? []).map((post) => ({ ...post, unread: !readIds.has(post.id) }));
     },
   });
+
 
   const effects = useQuery({
     queryKey: ["player-effects", eventId],
@@ -247,9 +252,32 @@ function PlayerScreen() {
     knownTurn.current = currentTurn;
   }, [currentTurn]);
 
+  // Current versus archived. A dispatch that expires while it is on screen stays
+  // put until the next visit, so nobody loses their place mid-read.
+  const allPosts = (feed.data ?? []) as any[];
+  const sticky = useRef<Set<string>>(new Set());
+  const [showArchive, setShowArchive] = useState(false);
+  const currentPosts = allPosts.filter(
+    (post) => isCurrent(post, currentTurn) || sticky.current.has(post.id),
+  );
+  for (const post of currentPosts) sticky.current.add(post.id);
+  const pinnedPosts = currentPosts.filter((post) => post.pinned);
+  const livePosts = currentPosts.filter((post) => !post.pinned);
+  const archivedPosts = allPosts.filter(
+    (post) => isArchived(post, currentTurn) && !sticky.current.has(post.id),
+  );
+  const archiveGroups = Array.from(
+    archivedPosts.reduce((map: Map<string, any[]>, post: any) => {
+      const key = post.fires_on_turn != null ? `Turn ${post.fires_on_turn}` : "Earlier";
+      map.set(key, [...(map.get(key) ?? []), post]);
+      return map;
+    }, new Map<string, any[]>()),
+  );
+
   // Mark everything on screen as read.
-  const unreadIds = (feed.data ?? []).filter((post) => post.unread).map((post) => post.id);
+  const unreadIds = currentPosts.filter((post) => post.unread).map((post) => post.id);
   const unreadCount = unreadIds.length;
+
   useEffect(() => {
     if (!playerId || unreadIds.length === 0) return;
     const ids = [...unreadIds];
@@ -380,52 +408,55 @@ function PlayerScreen() {
         </div>
       </section>
 
+      {pinnedPosts.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-2xl text-foreground">Standing orders</h2>
+          <div className="mt-4 space-y-3">
+            {pinnedPosts.map((post: any) => (
+              <DispatchCard key={post.id} post={post} factionColour={factionColour} pinned />
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="mt-10">
         <h2 className="text-2xl text-foreground">Dispatches</h2>
         <div className="mt-4 space-y-3">
-          {(feed.data?.length ?? 0) === 0 && (
-            <p className="text-lg text-muted-foreground">No dispatches yet.</p>
+          {livePosts.length === 0 && (
+            <p className="text-lg text-muted-foreground">No dispatches right now.</p>
           )}
-          {feed.data?.map((post) => (
-            <article
-              key={post.id}
-              className="panel p-5"
-              style={post.unread ? { borderLeft: `6px solid ${factionColour}` } : undefined}
-            >
-              <p className="text-gothic flex items-center gap-2 text-sm text-muted-foreground">
-                {post.target_type === "player"
-                  ? "For your eyes only"
-                  : post.target_type === "faction"
-                    ? "Faction dispatch"
-                    : "Campaign dispatch"}
-                {post.unread && <span className="text-accent">· new</span>}
-              </p>
-              {(post as any).senders && (
-                <div className="mt-3">
-                  <SenderBadge
-                    sender={(post as any).senders}
-                    avatar={(post as any).senders.avatar}
-                  />
-                </div>
-              )}
-              <h3 className="mt-2 text-xl text-foreground">{post.title}</h3>
-              <DispatchReveal
-                hero={((post as any).hero ?? null) as any}
-                body={post.body}
-                revealMode={(post as any).reveal_mode ?? "instant"}
-                revealDelayMs={(post as any).reveal_delay_ms ?? 2500}
-                bodyClassName="mt-3 text-lg text-muted-foreground"
-              />
-              <MediaAttachments
-                items={[...((post as any).post_media ?? [])]
-                  .sort((a: any, b: any) => a.position - b.position)
-                  .map((row: any) => row.media)
-                  .filter(Boolean)}
-              />
-            </article>
+          {livePosts.map((post: any) => (
+            <DispatchCard key={post.id} post={post} factionColour={factionColour} />
           ))}
         </div>
+
+        {archiveGroups.length > 0 && (
+          <div className="mt-6">
+            <Button
+              variant="outline"
+              className="h-13 w-full text-lg"
+              onClick={() => setShowArchive((open) => !open)}
+            >
+              {showArchive ? "Hide older dispatches" : `Older dispatches (${archivedPosts.length})`}
+            </Button>
+            {showArchive && (
+              <div className="mt-4 space-y-6">
+                {archiveGroups.map(([label, group]) => (
+                  <div key={label}>
+                    <p className="text-gothic text-sm text-accent">{label}</p>
+                    <div className="mt-2 space-y-3">
+                      {group.map((post: any) => (
+                        <DispatchCard key={post.id} post={post} factionColour={factionColour} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </section>
+
 
       <section className="mt-10">
         <h2 className="text-2xl text-foreground">My Matches</h2>
@@ -801,3 +832,50 @@ function ObjectiveCard({
   );
 }
 
+
+/** One dispatch as the player sees it. */
+function DispatchCard({
+  post,
+  factionColour,
+  pinned = false,
+}: {
+  post: any;
+  factionColour: string;
+  pinned?: boolean;
+}) {
+  return (
+    <article
+      className="panel p-5"
+      style={post.unread ? { borderLeft: `6px solid ${factionColour}` } : undefined}
+    >
+      <p className="text-gothic flex items-center gap-2 text-sm text-muted-foreground">
+        {post.target_type === "player"
+          ? "For your eyes only"
+          : post.target_type === "faction"
+            ? "Faction dispatch"
+            : "Campaign dispatch"}
+        {pinned && <span className="text-accent">· always in force</span>}
+        {post.unread && <span className="text-accent">· new</span>}
+      </p>
+      {post.senders && (
+        <div className="mt-3">
+          <SenderBadge sender={post.senders} avatar={post.senders.avatar} />
+        </div>
+      )}
+      <h3 className="mt-2 text-xl text-foreground">{post.title}</h3>
+      <DispatchReveal
+        hero={(post.hero ?? null) as any}
+        body={post.body}
+        revealMode={post.reveal_mode ?? "instant"}
+        revealDelayMs={post.reveal_delay_ms ?? 2500}
+        bodyClassName="mt-3 text-lg text-muted-foreground"
+      />
+      <MediaAttachments
+        items={[...(post.post_media ?? [])]
+          .sort((a: any, b: any) => a.position - b.position)
+          .map((row: any) => row.media)
+          .filter(Boolean)}
+      />
+    </article>
+  );
+}
