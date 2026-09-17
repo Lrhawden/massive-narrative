@@ -412,6 +412,24 @@ export function EffectLibraryTab({ eventId }: { eventId: string }) {
               Turn {definition.default_start_turn} ·{" "}
               {definition.default_duration ? `${definition.default_duration} turns` : "permanent"}
             </p>
+            {(definition as any).trigger_outcome && (
+              <p className="mt-1 text-base text-accent">
+                Triggers on {triggerOutcomeLabels[(definition as any).trigger_outcome]}
+                {(definition as any).trigger_system_id
+                  ? ` · ${
+                      systems.data?.find((s) => s.id === (definition as any).trigger_system_id)
+                        ?.name ?? "system"
+                    }`
+                  : ""}
+                {(definition as any).trigger_match_id
+                  ? ` · ${
+                      matchList.data?.find((m) => m.id === (definition as any).trigger_match_id)
+                        ?.name ?? "match"
+                    }`
+                  : ""}
+              </p>
+            )}
+
             <div className="mt-4 flex flex-wrap gap-2">
               <Button
                 variant="outline"
