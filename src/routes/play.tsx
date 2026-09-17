@@ -60,7 +60,7 @@ function PlayerScreen() {
       const { data: player, error } = await supabase
         .from("players")
         .select(
-          "id, display_name, event_id, faction_id, factions(name, colour), events(name, current_turn, status)",
+          "id, display_name, event_id, faction_id, avatar:media!players_avatar_media_id_fkey(storage_path, alt_text), factions(name, colour), events(name, current_turn, status)",
         )
         .eq("auth_user_id", userData.user.id)
         .maybeSingle();
