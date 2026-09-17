@@ -91,11 +91,14 @@ function PlayerScreen() {
     queryKey: ["player-posts", eventId],
     enabled: Boolean(eventId && playerId),
     queryFn: async () => {
+      // Nudge the housekeeping so time-based releases and expiries land even if
+      // no one on staff is looking at the campaign right now.
+      if (eventId) await supabase.rpc("sweep_posts", { _event_id: eventId });
       const [{ data: posts, error }, { data: reads, error: readError }] = await Promise.all([
         supabase
           .from("posts")
           .select(
-            "id, title, body, target_type, sent_at, created_at, reveal_mode, reveal_delay_ms, hero:media!posts_hero_media_id_fkey(*), senders(name, title, accent_colour, avatar:media(storage_path, alt_text)), post_media(position, media(*))",
+            "id, title, body, target_type, status, sent_at, created_at, reveal_mode, reveal_delay_ms, pinned, fires_on_turn, visible_from, expires_on_turn, expires_at, archived_at, deleted_at, hero:media!posts_hero_media_id_fkey(*), senders(name, title, accent_colour, avatar:media(storage_path, alt_text)), post_media(position, media(*))",
           )
           .eq("status", "sent")
           .order("sent_at", { ascending: false, nullsFirst: false }),
@@ -107,6 +110,7 @@ function PlayerScreen() {
       return (posts ?? []).map((post) => ({ ...post, unread: !readIds.has(post.id) }));
     },
   });
+
 
   const effects = useQuery({
     queryKey: ["player-effects", eventId],
