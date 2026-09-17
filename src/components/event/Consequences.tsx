@@ -282,11 +282,22 @@ export function EffectComposer({
         </div>
       </div>
 
-      <Button type="submit" size="lg" className="h-13 w-full text-lg">
-        <Plus className="mr-2 size-5" aria-hidden /> Add effect (pending)
-      </Button>
-    </form>
+      {!hideSubmit && (
+        <Button
+          type="button"
+          size="lg"
+          className="h-13 w-full text-lg"
+          disabled={create.isPending}
+          onClick={() => {
+            if (draft.title.trim()) create.mutate();
+          }}
+        >
+          <Plus className="mr-2 size-5" aria-hidden /> Add effect (pending)
+        </Button>
+      )}
+    </div>
   );
+
 }
 
 /** Create one score entry, released immediately or banked for later. */
