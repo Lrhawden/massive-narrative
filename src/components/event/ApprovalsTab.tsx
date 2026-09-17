@@ -78,73 +78,44 @@ function ResultCard({
   currentTurn: number;
 }) {
   const queryClient = useQueryClient();
+  const definitions = useDefinitions(eventId);
   const [notes, setNotes] = useState<string>(result.notes ?? "");
   const [rejectReason, setRejectReason] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [approved, setApproved] = useState(false);
+  const [proposals, setProposals] = useState<Proposal[] | null>(null);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["approvals", eventId] });
     queryClient.invalidateQueries({ queryKey: ["matches", eventId] });
     queryClient.invalidateQueries({ queryKey: ["approval-count", eventId] });
+    queryClient.invalidateQueries({ queryKey: ["effects", eventId] });
   };
 
+  const match = result.matches;
+  const outcome = matchOutcomeKey(match?.match_participants);
+
+  const triggered = (definitions.data ?? []).filter((definition: any) =>
+    triggerMatches(definition, { id: result.match_id, system_id: match?.system_id ?? null }, outcome),
+  );
+
+  // Build the proposal list once the presets have loaded, keeping DM edits.
+  const currentProposals: Proposal[] =
+    proposals ??
+    triggered.map((definition: any) => ({
+      key: definition.id,
+      title: definition.title,
+      checked: true,
+      draft: draftFromDefinition(definition, currentTurn + 1),
+    }));
+
+  function updateProposals(next: Proposal[]) {
+    setProposals(next);
+  }
 
   const setOutcome = useMutation({
-    mutationFn: async ({ id, outcome }: { id: string; outcome: string }) => {
-      const { error } = await supabase.from("match_participants").update({ outcome }).eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["approvals", eventId] }),
-    onError: (error: Error) => toast.error(error.message),
-  });
 
-  const approve = useMutation({
-    mutationFn: async () => {
-      const { data: userData } = await supabase.auth.getUser();
-      const { error } = await supabase
-        .from("results")
-        .update({
-          notes: notes.trim() || null,
-          status: "approved",
-          approved_by: userData.user?.id ?? null,
-          approved_at: new Date().toISOString(),
-        })
-        .eq("id", result.id);
-      if (error) throw error;
-      const { error: matchError } = await supabase
-        .from("matches")
-        .update({ status: "approved" })
-        .eq("id", result.match_id);
-      if (matchError) throw matchError;
-    },
-    onSuccess: () => {
-      setApproved(true);
-      toast.success("Result approved. Now apply the consequences.");
-      queryClient.invalidateQueries({ queryKey: ["matches", eventId] });
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
-
-  const reject = useMutation({
-    mutationFn: async () => {
-      const { error } = await supabase
-        .from("results")
-        .update({ status: "rejected", reject_reason: rejectReason.trim() || null })
-        .eq("id", result.id);
-      if (error) throw error;
-      const { error: matchError } = await supabase
-        .from("matches")
-        .update({ status: "rejected" })
-        .eq("id", result.match_id);
-      if (matchError) throw matchError;
-    },
-    onSuccess: () => {
-      toast.success("Sent back to the players.");
-      invalidate();
-    },
-    onError: (error: Error) => toast.error(error.message),
-  });
 
   const match = result.matches;
 
