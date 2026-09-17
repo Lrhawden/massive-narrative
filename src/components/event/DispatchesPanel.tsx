@@ -97,7 +97,7 @@ export function DispatchesPanel({
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["posts", eventId] });
 
   const bulk = useMutation({
-    mutationFn: async (patch: Record<string, unknown>) => {
+    mutationFn: async (patch: PostPatch) => {
       if (selected.length === 0) throw new Error("Choose some dispatches first.");
       const { error } = await supabase.from("posts").update(patch).in("id", selected);
       if (error) throw error;
@@ -113,10 +113,7 @@ export function DispatchesPanel({
   const applyExpiry = useMutation({
     mutationFn: async () => {
       if (selected.length === 0) throw new Error("Choose some dispatches first.");
-      const patch: Record<string, unknown> = {
-        expires_on_turn: null,
-        expires_at: null,
-      };
+      const patch: PostPatch = { expires_on_turn: null, expires_at: null };
       if (expiryMode === "turn") {
         const turn = Number(expiryTurn);
         if (!Number.isFinite(turn) || turn <= 0) throw new Error("Give a turn number.");
@@ -130,6 +127,7 @@ export function DispatchesPanel({
       const { error } = await supabase.from("posts").update(patch).in("id", selected);
       if (error) throw error;
     },
+
     onSuccess: () => {
       toast.success("Expiry set.");
       setSelected([]);
