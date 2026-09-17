@@ -24,7 +24,7 @@ import {
 } from "./EffectLibraryTab";
 import { useEventFactions, useEventPlayers } from "./hooks";
 
-type EffectDraft = {
+export type EffectDraft = {
   title: string;
   body: string;
   category: string;
@@ -37,7 +37,7 @@ type EffectDraft = {
   source_definition_id: string | null;
 };
 
-const blankEffect = (startTurn: number): EffectDraft => ({
+export const blankEffect = (startTurn: number): EffectDraft => ({
   title: "",
   body: "",
   category: "narrative",
@@ -50,23 +50,67 @@ const blankEffect = (startTurn: number): EffectDraft => ({
   source_definition_id: null,
 });
 
+/** Turn a draft into the jsonb shape approve_result expects. */
+export function effectDraftToPayload(draft: EffectDraft, fallbackTurn: number) {
+  return {
+    title: draft.title.trim(),
+    body: draft.body.trim(),
+    category: draft.category,
+    target_type: draft.target_type,
+    target_faction_id: draft.target_faction_id,
+    target_player_id: draft.target_player_id,
+    starts_on_turn: String(Number(draft.starts_on_turn) || fallbackTurn),
+    duration_turns: draft.duration_turns,
+    visibility: draft.visibility,
+    source_definition_id: draft.source_definition_id ?? "",
+  };
+}
+
+/** Draft pre-filled from a library preset. */
+export function draftFromDefinition(definition: any, fallbackTurn: number): EffectDraft {
+  return {
+    title: definition.title,
+    body: definition.body ?? "",
+    category: definition.category,
+    target_type: definition.target_type,
+    target_faction_id: "",
+    target_player_id: "",
+    starts_on_turn: String(definition.default_start_turn ?? fallbackTurn),
+    duration_turns: definition.default_duration ? String(definition.default_duration) : "",
+    visibility: definition.visibility,
+    source_definition_id: definition.id,
+  };
+}
+
 /** Create one effect — either pre-filled from the library or written from scratch. */
 export function EffectComposer({
   eventId,
   currentTurn,
   matchId,
   onCreated,
+  value,
+  onChange,
+  hideSubmit,
+  idPrefix,
 }: {
   eventId: string;
   currentTurn: number;
   matchId?: string;
   onCreated?: () => void;
+  value?: EffectDraft;
+  onChange?: (draft: EffectDraft) => void;
+  hideSubmit?: boolean;
+  idPrefix?: string;
 }) {
   const definitions = useDefinitions(eventId);
   const factions = useEventFactions(eventId);
   const players = useEventPlayers(eventId);
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<EffectDraft>(blankEffect(currentTurn + 1));
+  const [internal, setInternal] = useState<EffectDraft>(blankEffect(currentTurn + 1));
+  const draft = value ?? internal;
+  const setDraft = (next: EffectDraft) => (onChange ? onChange(next) : setInternal(next));
+  const fieldId = idPrefix ?? matchId ?? "manual";
+
 
   const create = useMutation({
     mutationFn: async () => {
