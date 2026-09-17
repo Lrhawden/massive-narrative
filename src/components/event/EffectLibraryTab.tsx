@@ -49,12 +49,18 @@ const emptyDraft = {
   default_start_turn: "1",
   default_duration: "",
   visibility: "public",
+  trigger_outcome: "",
+  trigger_system_id: "",
+  trigger_match_id: "",
 };
 
 export function EffectLibraryTab({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
   const definitions = useDefinitions(eventId);
+  const systems = useEventSystems(eventId);
+  const matchList = useEventMatchList(eventId);
   const [draft, setDraft] = useState({ ...emptyDraft });
+
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["definitions", eventId] });
