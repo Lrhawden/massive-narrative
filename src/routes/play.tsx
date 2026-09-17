@@ -251,9 +251,31 @@ function PlayerScreen() {
     knownTurn.current = currentTurn;
   }, [currentTurn]);
 
+  // Current versus archived. A dispatch that expires while it is on screen stays
+  // put until the next visit, so nobody loses their place mid-read.
+  const allPosts = (feed.data ?? []) as any[];
+  const sticky = useRef<Set<string>>(new Set());
+  const currentPosts = allPosts.filter(
+    (post) => isCurrent(post, currentTurn) || sticky.current.has(post.id),
+  );
+  for (const post of currentPosts) sticky.current.add(post.id);
+  const pinnedPosts = currentPosts.filter((post) => post.pinned);
+  const livePosts = currentPosts.filter((post) => !post.pinned);
+  const archivedPosts = allPosts.filter(
+    (post) => isArchived(post, currentTurn) && !sticky.current.has(post.id),
+  );
+  const archiveGroups = Array.from(
+    archivedPosts.reduce((map: Map<string, any[]>, post: any) => {
+      const key = post.fires_on_turn != null ? `Turn ${post.fires_on_turn}` : "Earlier";
+      map.set(key, [...(map.get(key) ?? []), post]);
+      return map;
+    }, new Map<string, any[]>()),
+  );
+
   // Mark everything on screen as read.
-  const unreadIds = (feed.data ?? []).filter((post) => post.unread).map((post) => post.id);
+  const unreadIds = currentPosts.filter((post) => post.unread).map((post) => post.id);
   const unreadCount = unreadIds.length;
+
   useEffect(() => {
     if (!playerId || unreadIds.length === 0) return;
     const ids = [...unreadIds];
