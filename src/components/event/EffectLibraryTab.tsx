@@ -157,7 +157,11 @@ export function EffectLibraryTab({ eventId }: { eventId: string }) {
           default_start_turn: Number(row.default_start_turn) || 1,
           default_duration: row.default_duration ? Number(row.default_duration) : null,
           visibility: visibilities.includes(row.visibility) ? row.visibility : "public",
+          trigger_outcome: (triggerOutcomes as readonly string[]).includes(row.trigger_outcome)
+            ? row.trigger_outcome
+            : null,
         }));
+
       if (rows.length === 0) throw new Error("No presets found in that file.");
       const { error } = await supabase.from("effect_definitions").insert(rows);
       if (error) throw error;
