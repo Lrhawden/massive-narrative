@@ -182,11 +182,11 @@ export function EffectComposer({
       </div>
 
       <div className="space-y-2">
-        <Label className="text-base" htmlFor={`eff-title-${matchId ?? "manual"}`}>
+        <Label className="text-base" htmlFor={`eff-title-${fieldId}`}>
           Effect title
         </Label>
         <Input
-          id={`eff-title-${matchId ?? "manual"}`}
+          id={`eff-title-${fieldId}`}
           className="h-13 text-lg"
           value={draft.title}
           onChange={(e) => setDraft({ ...draft, title: e.target.value })}
@@ -195,11 +195,11 @@ export function EffectComposer({
       </div>
 
       <div className="space-y-2">
-        <Label className="text-base" htmlFor={`eff-body-${matchId ?? "manual"}`}>
+        <Label className="text-base" htmlFor={`eff-body-${fieldId}`}>
           Effect text
         </Label>
         <Textarea
-          id={`eff-body-${matchId ?? "manual"}`}
+          id={`eff-body-${fieldId}`}
           className="min-h-24 text-lg"
           value={draft.body}
           onChange={(e) => setDraft({ ...draft, body: e.target.value })}
@@ -263,11 +263,11 @@ export function EffectComposer({
         />
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
-            <Label className="text-base" htmlFor={`eff-start-${matchId ?? "manual"}`}>
+            <Label className="text-base" htmlFor={`eff-start-${fieldId}`}>
               Starts turn
             </Label>
             <Input
-              id={`eff-start-${matchId ?? "manual"}`}
+              id={`eff-start-${fieldId}`}
               className="h-13 text-lg"
               inputMode="numeric"
               value={draft.starts_on_turn}
@@ -275,11 +275,11 @@ export function EffectComposer({
             />
           </div>
           <div className="space-y-2">
-            <Label className="text-base" htmlFor={`eff-dur-${matchId ?? "manual"}`}>
+            <Label className="text-base" htmlFor={`eff-dur-${fieldId}`}>
               Duration
             </Label>
             <Input
-              id={`eff-dur-${matchId ?? "manual"}`}
+              id={`eff-dur-${fieldId}`}
               className="h-13 text-lg"
               inputMode="numeric"
               placeholder="∞"
