@@ -32,6 +32,15 @@ import {
 
 type Filter = "live" | "queued" | "archived" | "deleted";
 
+type PostPatch = {
+  archived_at?: string | null;
+  deleted_at?: string | null;
+  pinned?: boolean;
+  expires_on_turn?: number | null;
+  expires_at?: string | null;
+};
+
+
 const filters: { value: Filter; label: string }[] = [
   { value: "live", label: "Live" },
   { value: "queued", label: "Waiting" },
