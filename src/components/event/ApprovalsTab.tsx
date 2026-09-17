@@ -69,7 +69,7 @@ export function ApprovalsTab({
       <section>
         <h3 className="text-2xl text-foreground">Objective claims</h3>
         <div className="mt-4">
-          <ClaimsQueue eventId={eventId} />
+          <ClaimsQueue eventId={eventId} currentTurn={currentTurn} />
         </div>
       </section>
     </div>

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { claimLimitLabels } from "./claims";
+import { awardPreview, usePlayerHeadroom } from "./caps";
 
 type ClaimRow = {
   id: string;
@@ -15,6 +16,7 @@ type ClaimRow = {
   notes: string | null;
   created_at: string;
   objective_id: string;
+  player_id: string;
   objectives: {
     id: string;
     title: string;
@@ -28,7 +30,7 @@ type ClaimRow = {
   } | null;
 };
 
-export function ClaimsQueue({ eventId }: { eventId: string }) {
+export function ClaimsQueue({ eventId, currentTurn }: { eventId: string; currentTurn: number }) {
   const queryClient = useQueryClient();
 
   const claims = useQuery({
@@ -37,7 +39,7 @@ export function ClaimsQueue({ eventId }: { eventId: string }) {
       const { data, error } = await supabase
         .from("objective_claims")
         .select(
-          "id, claimed_on_turn, notes, created_at, objective_id, objectives(id, title, points, visibility, claim_limit), players(display_name, factions(name, colour))",
+          "id, claimed_on_turn, notes, created_at, objective_id, player_id, objectives(id, title, points, visibility, claim_limit), players(display_name, factions(name, colour))",
         )
         .eq("event_id", eventId)
         .eq("status", "pending")
@@ -52,6 +54,8 @@ export function ClaimsQueue({ eventId }: { eventId: string }) {
     queryClient.invalidateQueries({ queryKey: ["approval-count", eventId] });
     queryClient.invalidateQueries({ queryKey: ["objectives", eventId] });
     queryClient.invalidateQueries({ queryKey: ["scores", eventId] });
+    queryClient.invalidateQueries({ queryKey: ["cap-usage", eventId] });
+    queryClient.invalidateQueries({ queryKey: ["headroom", eventId] });
   };
 
   const approveAll = useMutation({
@@ -120,7 +124,13 @@ export function ClaimsQueue({ eventId }: { eventId: string }) {
             )}
           </div>
           {group.map((claim) => (
-            <ClaimCard key={claim.id} claim={claim} onDone={invalidate} />
+            <ClaimCard
+              key={claim.id}
+              claim={claim}
+              eventId={eventId}
+              currentTurn={currentTurn}
+              onDone={invalidate}
+            />
           ))}
         </section>
       ))}
@@ -128,24 +138,50 @@ export function ClaimsQueue({ eventId }: { eventId: string }) {
   );
 }
 
-function ClaimCard({ claim, onDone }: { claim: ClaimRow; onDone: () => void }) {
+function ClaimCard({
+  claim,
+  eventId,
+  currentTurn,
+  onDone,
+}: {
+  claim: ClaimRow;
+  eventId: string;
+  currentTurn: number;
+  onDone: () => void;
+}) {
   const defaultPoints = String(claim.objectives?.points ?? 0);
   const [points, setPoints] = useState(defaultPoints);
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState("");
 
+  const headroom = usePlayerHeadroom(eventId, claim.player_id, currentTurn);
+  const preview = awardPreview(
+    headroom.data,
+    Number(points) || 0,
+    claim.players?.display_name ?? "This player",
+  );
+
   const approve = useMutation({
     mutationFn: async () => {
       const amended = Number(points);
-      const { error } = await supabase.rpc("approve_objective_claim", {
+      const { data, error } = await supabase.rpc("approve_objective_claim", {
         _claim_id: claim.id,
         ...(Number.isFinite(amended) ? { _points: amended } : {}),
       });
 
       if (error) throw error;
+      return data;
     },
-    onSuccess: () => {
-      toast.success("Claim approved. Points are banked until the next turn.");
+    onSuccess: (result: any) => {
+      const written = result?.points ?? 0;
+      const refused = result?.refused ?? 0;
+      if (refused > 0 && written === 0) {
+        toast.success("Claim approved. The cap refused the points, so nothing was added.");
+      } else if (refused > 0) {
+        toast.success(`Claim approved. ${written} awarded, ${refused} refused by the cap.`);
+      } else {
+        toast.success("Claim approved. Points are banked until the next turn.");
+      }
       onDone();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -179,6 +215,7 @@ function ClaimCard({ claim, onDone }: { claim: ClaimRow; onDone: () => void }) {
         <span className="text-muted-foreground"> · turn {claim.claimed_on_turn}</span>
       </p>
       {claim.notes && <p className="mt-2 text-lg text-muted-foreground">{claim.notes}</p>}
+      {preview && <p className="mt-2 text-base text-accent">{preview}</p>}
 
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <div className="w-28 space-y-2">

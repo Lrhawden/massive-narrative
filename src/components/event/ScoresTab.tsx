@@ -6,10 +6,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ScoreComposer } from "./Consequences";
 import { useEventFactions } from "./hooks";
+import { useCapUsage } from "./caps";
 
 export function ScoresTab({ eventId, currentTurn }: { eventId: string; currentTurn: number }) {
   const queryClient = useQueryClient();
   const factions = useEventFactions(eventId);
+  const usage = useCapUsage(eventId);
 
   const scores = useQuery({
     queryKey: ["scores", eventId],
@@ -24,7 +26,13 @@ export function ScoresTab({ eventId, currentTurn }: { eventId: string; currentTu
     },
   });
 
-  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["scores", eventId] });
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["scores", eventId] });
+    queryClient.invalidateQueries({ queryKey: ["cap-usage", eventId] });
+    queryClient.invalidateQueries({ queryKey: ["headroom", eventId] });
+  };
+
+  const totalRefused = (usage.data?.rows ?? []).reduce((sum, row) => sum + row.refused, 0);
 
   const release = useMutation({
     mutationFn: async (id: string) => {
@@ -79,6 +87,11 @@ export function ScoresTab({ eventId, currentTurn }: { eventId: string; currentTu
             </li>
           ))}
         </ul>
+        {totalRefused > 0 && (
+          <p className="mt-4 text-base text-muted-foreground">
+            {totalRefused} point{totalRefused === 1 ? "" : "s"} refused so far by the scoring caps.
+          </p>
+        )}
       </div>
 
       <div className="panel p-5">
@@ -102,6 +115,11 @@ export function ScoresTab({ eventId, currentTurn }: { eventId: string; currentTu
               {row.players?.display_name ? ` · ${row.players.display_name}` : ""}
               {row.reason ? ` — ${row.reason}` : ""}
             </span>
+            {row.cap_applied === "partial" && row.requested_points !== null && (
+              <span className="text-base text-muted-foreground">
+                capped from {row.requested_points}
+              </span>
+            )}
             <span className="text-base text-muted-foreground">
               {row.released_on_turn === null
                 ? "banked (hidden)"
