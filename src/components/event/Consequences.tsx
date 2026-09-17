@@ -143,28 +143,20 @@ export function EffectComposer({
   function applyPreset(id: string) {
     const preset = definitions.data?.find((row) => row.id === id);
     if (!preset) return;
-    setDraft({
-      title: preset.title,
-      body: preset.body ?? "",
-      category: preset.category,
-      target_type: preset.target_type,
-      target_faction_id: "",
-      target_player_id: "",
-      starts_on_turn: String(preset.default_start_turn ?? currentTurn + 1),
-      duration_turns: preset.default_duration ? String(preset.default_duration) : "",
-      visibility: preset.visibility,
-      source_definition_id: preset.id,
-    });
+    setDraft(draftFromDefinition(preset, currentTurn + 1));
   }
 
   return (
-    <form
+    <div
       className="space-y-4 rounded-lg border border-border p-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (draft.title.trim()) create.mutate();
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !hideSubmit && draft.title.trim() && e.target instanceof HTMLInputElement) {
+          e.preventDefault();
+          create.mutate();
+        }
       }}
     >
+
       <div className="space-y-2">
         <Label className="text-base">From the library (optional)</Label>
         <Select value={draft.source_definition_id ?? ""} onValueChange={applyPreset}>
