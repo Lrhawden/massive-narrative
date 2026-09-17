@@ -129,7 +129,9 @@ export function EffectLibraryTab({ eventId }: { eventId: string }) {
       default_start_turn: row.default_start_turn,
       default_duration: row.default_duration,
       visibility: row.visibility,
+      trigger_outcome: row.trigger_outcome,
     }));
+
     const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
