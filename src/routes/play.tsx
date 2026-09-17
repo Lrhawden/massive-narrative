@@ -407,52 +407,55 @@ function PlayerScreen() {
         </div>
       </section>
 
+      {pinnedPosts.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-2xl text-foreground">Standing orders</h2>
+          <div className="mt-4 space-y-3">
+            {pinnedPosts.map((post: any) => (
+              <DispatchCard key={post.id} post={post} factionColour={factionColour} pinned />
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="mt-10">
         <h2 className="text-2xl text-foreground">Dispatches</h2>
         <div className="mt-4 space-y-3">
-          {(feed.data?.length ?? 0) === 0 && (
-            <p className="text-lg text-muted-foreground">No dispatches yet.</p>
+          {livePosts.length === 0 && (
+            <p className="text-lg text-muted-foreground">No dispatches right now.</p>
           )}
-          {feed.data?.map((post) => (
-            <article
-              key={post.id}
-              className="panel p-5"
-              style={post.unread ? { borderLeft: `6px solid ${factionColour}` } : undefined}
-            >
-              <p className="text-gothic flex items-center gap-2 text-sm text-muted-foreground">
-                {post.target_type === "player"
-                  ? "For your eyes only"
-                  : post.target_type === "faction"
-                    ? "Faction dispatch"
-                    : "Campaign dispatch"}
-                {post.unread && <span className="text-accent">· new</span>}
-              </p>
-              {(post as any).senders && (
-                <div className="mt-3">
-                  <SenderBadge
-                    sender={(post as any).senders}
-                    avatar={(post as any).senders.avatar}
-                  />
-                </div>
-              )}
-              <h3 className="mt-2 text-xl text-foreground">{post.title}</h3>
-              <DispatchReveal
-                hero={((post as any).hero ?? null) as any}
-                body={post.body}
-                revealMode={(post as any).reveal_mode ?? "instant"}
-                revealDelayMs={(post as any).reveal_delay_ms ?? 2500}
-                bodyClassName="mt-3 text-lg text-muted-foreground"
-              />
-              <MediaAttachments
-                items={[...((post as any).post_media ?? [])]
-                  .sort((a: any, b: any) => a.position - b.position)
-                  .map((row: any) => row.media)
-                  .filter(Boolean)}
-              />
-            </article>
+          {livePosts.map((post: any) => (
+            <DispatchCard key={post.id} post={post} factionColour={factionColour} />
           ))}
         </div>
+
+        {archiveGroups.length > 0 && (
+          <div className="mt-6">
+            <Button
+              variant="outline"
+              className="h-13 w-full text-lg"
+              onClick={() => setShowArchive((open) => !open)}
+            >
+              {showArchive ? "Hide older dispatches" : `Older dispatches (${archivedPosts.length})`}
+            </Button>
+            {showArchive && (
+              <div className="mt-4 space-y-6">
+                {archiveGroups.map(([label, group]) => (
+                  <div key={label}>
+                    <p className="text-gothic text-sm text-accent">{label}</p>
+                    <div className="mt-2 space-y-3">
+                      {group.map((post: any) => (
+                        <DispatchCard key={post.id} post={post} factionColour={factionColour} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </section>
+
 
       <section className="mt-10">
         <h2 className="text-2xl text-foreground">My Matches</h2>
