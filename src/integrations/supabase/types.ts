@@ -226,8 +226,16 @@ export type Database = {
           current_turn: number
           display_enabled: boolean
           display_token: string | null
+          faction_cap: number | null
+          faction_cap_enabled: boolean
           id: string
           name: string
+          player_cap: number | null
+          player_cap_enabled: boolean
+          player_share_cap: number | null
+          player_share_cap_enabled: boolean
+          player_turn_cap: number | null
+          player_turn_cap_enabled: boolean
           status: string
         }
         Insert: {
@@ -236,8 +244,16 @@ export type Database = {
           current_turn?: number
           display_enabled?: boolean
           display_token?: string | null
+          faction_cap?: number | null
+          faction_cap_enabled?: boolean
           id?: string
           name: string
+          player_cap?: number | null
+          player_cap_enabled?: boolean
+          player_share_cap?: number | null
+          player_share_cap_enabled?: boolean
+          player_turn_cap?: number | null
+          player_turn_cap_enabled?: boolean
           status?: string
         }
         Update: {
@@ -246,8 +262,16 @@ export type Database = {
           current_turn?: number
           display_enabled?: boolean
           display_token?: string | null
+          faction_cap?: number | null
+          faction_cap_enabled?: boolean
           id?: string
           name?: string
+          player_cap?: number | null
+          player_cap_enabled?: boolean
+          player_share_cap?: number | null
+          player_share_cap_enabled?: boolean
+          player_turn_cap?: number | null
+          player_turn_cap_enabled?: boolean
           status?: string
         }
         Relationships: []
@@ -467,6 +491,7 @@ export type Database = {
       }
       objective_claims: {
         Row: {
+          cap_applied: string | null
           claimed_on_turn: number
           created_at: string
           event_id: string
@@ -474,6 +499,8 @@ export type Database = {
           notes: string | null
           objective_id: string
           player_id: string
+          points_awarded: number | null
+          points_refused: number | null
           review_note: string | null
           reviewed_at: string | null
           reviewed_by: string | null
@@ -481,6 +508,7 @@ export type Database = {
           status: string
         }
         Insert: {
+          cap_applied?: string | null
           claimed_on_turn: number
           created_at?: string
           event_id: string
@@ -488,6 +516,8 @@ export type Database = {
           notes?: string | null
           objective_id: string
           player_id: string
+          points_awarded?: number | null
+          points_refused?: number | null
           review_note?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -495,6 +525,7 @@ export type Database = {
           status?: string
         }
         Update: {
+          cap_applied?: string | null
           claimed_on_turn?: number
           created_at?: string
           event_id?: string
@@ -502,6 +533,8 @@ export type Database = {
           notes?: string | null
           objective_id?: string
           player_id?: string
+          points_awarded?: number | null
+          points_refused?: number | null
           review_note?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -617,6 +650,7 @@ export type Database = {
         Row: {
           auth_user_id: string | null
           avatar_media_id: string | null
+          cap_override: number | null
           created_at: string
           display_name: string
           event_id: string
@@ -628,6 +662,7 @@ export type Database = {
         Insert: {
           auth_user_id?: string | null
           avatar_media_id?: string | null
+          cap_override?: number | null
           created_at?: string
           display_name: string
           event_id: string
@@ -639,6 +674,7 @@ export type Database = {
         Update: {
           auth_user_id?: string | null
           avatar_media_id?: string | null
+          cap_override?: number | null
           created_at?: string
           display_name?: string
           event_id?: string
@@ -916,6 +952,8 @@ export type Database = {
       }
       score_events: {
         Row: {
+          awarded_on_turn: number | null
+          cap_applied: string | null
           created_at: string
           event_id: string
           faction_id: string | null
@@ -924,12 +962,15 @@ export type Database = {
           points: number
           reason: string | null
           released_on_turn: number | null
+          requested_points: number | null
           sealed: boolean
           source_match_id: string | null
           unsealed_at: string | null
           visibility: string
         }
         Insert: {
+          awarded_on_turn?: number | null
+          cap_applied?: string | null
           created_at?: string
           event_id: string
           faction_id?: string | null
@@ -938,12 +979,15 @@ export type Database = {
           points?: number
           reason?: string | null
           released_on_turn?: number | null
+          requested_points?: number | null
           sealed?: boolean
           source_match_id?: string | null
           unsealed_at?: string | null
           visibility?: string
         }
         Update: {
+          awarded_on_turn?: number | null
+          cap_applied?: string | null
           created_at?: string
           event_id?: string
           faction_id?: string | null
@@ -952,6 +996,7 @@ export type Database = {
           points?: number
           reason?: string | null
           released_on_turn?: number | null
+          requested_points?: number | null
           sealed?: boolean
           source_match_id?: string | null
           unsealed_at?: string | null
@@ -1084,6 +1129,22 @@ export type Database = {
     }
     Functions: {
       advance_turn: { Args: { _event_id: string }; Returns: Json }
+      apply_score_caps: {
+        Args: {
+          _bypass?: boolean
+          _event_id: string
+          _faction_id: string
+          _player_id: string
+          _points: number
+          _reason: string
+          _release?: boolean
+          _sealed?: boolean
+          _source_match_id?: string
+          _turn: number
+          _visibility: string
+        }
+        Returns: Json
+      }
       approve_objective_claim: {
         Args: { _claim_id: string; _points?: number }
         Returns: Json
@@ -1118,6 +1179,7 @@ export type Database = {
       my_faction_id: { Args: never; Returns: string }
       my_player_event_id: { Args: never; Returns: string }
       my_player_id: { Args: never; Returns: string }
+      my_score_headroom: { Args: never; Returns: Json }
       player_score_feed: { Args: never; Returns: Json }
       preview_advance_turn: { Args: { _event_id: string }; Returns: Json }
       reject_objective_claim: {
@@ -1125,6 +1187,19 @@ export type Database = {
         Returns: undefined
       }
       reveal_sealed: { Args: { _event_id: string }; Returns: Json }
+      score_headroom: {
+        Args: { _event_id: string; _player_id: string; _turn: number }
+        Returns: Json
+      }
+      score_headroom_calc: {
+        Args: {
+          _event_id: string
+          _faction_id: string
+          _player_id: string
+          _turn: number
+        }
+        Returns: Json
+      }
       set_my_portrait: { Args: { _media_id: string }; Returns: undefined }
       undo_turn: { Args: { _event_id: string }; Returns: Json }
     }

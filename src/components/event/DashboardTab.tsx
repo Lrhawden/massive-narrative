@@ -14,6 +14,7 @@ import { DispatchBody } from "./DispatchBody";
 import { MediaAttachments } from "./MediaAttachments";
 import { SenderBadge } from "./SenderBadge";
 import { DisplayPanel } from "./DisplayPanel";
+import { ScoringCapsPanel } from "./ScoringCapsPanel";
 import { useEventFactions } from "./hooks";
 
 export function DashboardTab({
@@ -166,6 +167,8 @@ export function DashboardTab({
           ))}
         </ul>
       </section>
+
+      <ScoringCapsPanel eventId={eventId} currentTurn={currentTurn} />
 
       <section className="panel p-5">
         <div className="flex items-center gap-3">

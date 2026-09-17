@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -321,26 +322,42 @@ export function ScoreComposer({
   const [reason, setReason] = useState("");
   const [visibility, setVisibility] = useState("public");
   const [banked, setBanked] = useState(true);
+  const [bypass, setBypass] = useState(false);
 
   const create = useMutation({
     mutationFn: async () => {
       if (!factionId) throw new Error("Choose a faction for the points.");
-      const { error } = await supabase.from("score_events").insert({
-        event_id: eventId,
-        faction_id: factionId,
-        player_id: playerId || null,
-        source_match_id: matchId ?? null,
-        points: Number(points) || 0,
-        reason: reason.trim() || null,
-        visibility,
-        released_on_turn: banked ? null : currentTurn,
+      const asked = Number(points) || 0;
+      const { data, error } = await supabase.rpc("apply_score_caps", {
+        _event_id: eventId,
+        _player_id: playerId || (null as unknown as string),
+        _faction_id: factionId,
+        _points: asked,
+        _turn: currentTurn,
+        _reason: reason.trim() || (null as unknown as string),
+        _visibility: visibility,
+        _sealed: false,
+        _bypass: bypass,
+        _release: !banked,
+        _source_match_id: matchId ?? (null as unknown as string),
       });
       if (error) throw error;
+      return { asked, result: data as unknown as { written: number; refused: number } };
     },
-    onSuccess: () => {
-      toast.success(banked ? "Points banked." : "Points released.");
+    onSuccess: ({ asked, result }) => {
+      const written = result?.written ?? 0;
+      const refused = result?.refused ?? 0;
+      if (refused > 0 && written === 0) {
+        toast.error(`Nothing awarded — the cap refused all ${asked} points.`);
+      } else if (refused > 0) {
+        toast.success(`${written} of ${asked} awarded — the cap refused ${refused}.`);
+      } else {
+        toast.success(banked ? "Points banked." : "Points released.");
+      }
       setReason("");
       queryClient.invalidateQueries({ queryKey: ["scores", eventId] });
+      queryClient.invalidateQueries({ queryKey: ["cap-usage", eventId] });
+      queryClient.invalidateQueries({ queryKey: ["headroom", eventId] });
       onCreated?.();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -424,6 +441,15 @@ export function ScoreComposer({
         options={["banked", "released"]}
         onChange={(value) => setBanked(value === "banked")}
       />
+
+      <label className="flex items-center gap-3 text-lg text-foreground">
+        <Checkbox
+          checked={bypass}
+          onCheckedChange={(checked) => setBypass(checked === true)}
+          aria-label="Ignore scoring caps for this entry"
+        />
+        Ignore scoring caps for this entry
+      </label>
 
       <Button type="submit" size="lg" className="h-13 w-full text-lg">
         <Plus className="mr-2 size-5" aria-hidden /> Add score entry

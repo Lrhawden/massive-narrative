@@ -141,13 +141,31 @@ function PlayerScreen() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("objective_claims")
-        .select("id, objective_id, status, review_note, claimed_on_turn, created_at")
+        .select(
+          "id, objective_id, status, review_note, claimed_on_turn, created_at, points_awarded, points_refused, cap_applied",
+        )
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },
   });
 
+
+  // A player's own cap position. Faction headroom is withheld by the database
+  // while sealed rows exist, so hidden scores can never be inferred.
+  const myCaps = useQuery({
+    queryKey: ["my-headroom", playerId],
+    enabled: Boolean(playerId),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("my_score_headroom");
+      if (error) throw error;
+      return (data ?? null) as unknown as {
+        player_total: number;
+        player_cap: number | null;
+        player_remaining: number | null;
+      } | null;
+    },
+  });
 
   // Sealed rows count towards the tally but arrive with their reason stripped
   // out by the database, so nothing about a secret order leaks here.
@@ -203,6 +221,7 @@ function PlayerScreen() {
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "score_events" }, () => {
         queryClient.invalidateQueries({ queryKey: ["player-standings", eventId] });
+        queryClient.invalidateQueries({ queryKey: ["my-headroom", playerId] });
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "objectives" }, () => {
         queryClient.invalidateQueries({ queryKey: ["player-objectives", eventId] });
@@ -308,6 +327,29 @@ function PlayerScreen() {
           )}
         </p>
       </header>
+
+      {myCaps.data && myCaps.data.player_cap !== null && (
+        <section className="panel mt-6 p-5">
+          <p className="text-lg text-foreground">
+            Your score: {myCaps.data.player_total} of {myCaps.data.player_cap}
+          </p>
+          <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full"
+              style={{
+                width: `${Math.min(100, Math.round((myCaps.data.player_total / Math.max(1, myCaps.data.player_cap)) * 100))}%`,
+                backgroundColor: factionColour,
+              }}
+            />
+          </div>
+          {(myCaps.data.player_remaining ?? 1) <= 0 && (
+            <p className="mt-3 text-base text-muted-foreground">
+              You're at your cap for this event. You can still claim objectives to deny them — they
+              just won't add to your score.
+            </p>
+          )}
+        </section>
+      )}
 
       <section className="mt-8">
         <h2 className="text-2xl text-foreground">In Effect</h2>
@@ -634,6 +676,9 @@ type MyClaim = {
   status: string;
   review_note: string | null;
   claimed_on_turn: number;
+  points_awarded?: number | null;
+  points_refused?: number | null;
+  cap_applied?: string | null;
 };
 
 const claimLimitLine: Record<string, string> = {
@@ -660,6 +705,7 @@ function ObjectiveCard({
   const latest = claims[0];
   const pending = claims.some((claim) => claim.status === "pending");
   const approved = claims.some((claim) => claim.status === "approved");
+  const approvedClaim = claims.find((claim) => claim.status === "approved");
   const limit = objective.claim_limit ?? "per_player_once";
   const repeatable = limit === "per_player_repeatable";
   const canClaim =
@@ -698,6 +744,13 @@ function ObjectiveCard({
       )}
       {!pending && approved && !repeatable && (
         <p className="text-gothic mt-3 text-lg text-accent">Claim approved</p>
+      )}
+      {!pending && approvedClaim && (approvedClaim.points_refused ?? 0) > 0 && (
+        <p className="mt-2 text-base text-muted-foreground">
+          {(approvedClaim.points_awarded ?? 0) > 0
+            ? `Awarded ${approvedClaim.points_awarded} of ${(approvedClaim.points_awarded ?? 0) + (approvedClaim.points_refused ?? 0)} — you're now at your cap`
+            : "Achieved, but you're at your cap — no points awarded"}
+        </p>
       )}
       {!pending && latest?.status === "rejected" && (
         <p className="mt-3 text-lg text-destructive">

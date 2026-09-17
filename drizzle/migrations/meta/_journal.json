@@ -120,6 +120,13 @@
       "when": 1789653645051,
       "tag": "0016_effect_definition_triggers_and_approve_result",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1789672242912,
+      "tag": "0017_scoring_caps",
+      "breakpoints": true
     }
   ]
 }
