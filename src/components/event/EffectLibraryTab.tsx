@@ -446,7 +446,11 @@ export function EffectLibraryTab({ eventId }: { eventId: string }) {
                       ? String(definition.default_duration)
                       : "",
                     visibility: definition.visibility,
+                    trigger_outcome: (definition as any).trigger_outcome ?? "",
+                    trigger_system_id: (definition as any).trigger_system_id ?? "",
+                    trigger_match_id: (definition as any).trigger_match_id ?? "",
                   });
+
                 }}
               >
                 Edit
