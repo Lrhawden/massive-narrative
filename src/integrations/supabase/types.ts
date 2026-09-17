@@ -593,6 +593,7 @@ export type Database = {
       players: {
         Row: {
           auth_user_id: string | null
+          avatar_media_id: string | null
           created_at: string
           display_name: string
           event_id: string
@@ -603,6 +604,7 @@ export type Database = {
         }
         Insert: {
           auth_user_id?: string | null
+          avatar_media_id?: string | null
           created_at?: string
           display_name: string
           event_id: string
@@ -613,6 +615,7 @@ export type Database = {
         }
         Update: {
           auth_user_id?: string | null
+          avatar_media_id?: string | null
           created_at?: string
           display_name?: string
           event_id?: string
@@ -622,6 +625,13 @@ export type Database = {
           login_code?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "players_avatar_media_id_fkey"
+            columns: ["avatar_media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "players_event_id_fkey"
             columns: ["event_id"]
@@ -1088,6 +1098,7 @@ export type Database = {
         Returns: undefined
       }
       reveal_sealed: { Args: { _event_id: string }; Returns: Json }
+      set_my_portrait: { Args: { _media_id: string }; Returns: undefined }
       undo_turn: { Args: { _event_id: string }; Returns: Json }
     }
     Enums: {
