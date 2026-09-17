@@ -11,6 +11,7 @@ import { DispatchReveal } from "@/components/event/HeroReveal";
 import { MediaAttachments } from "@/components/event/MediaAttachments";
 import { useMediaUrls } from "@/components/event/media";
 import { SenderBadge } from "@/components/event/SenderBadge";
+import { isArchived, isCurrent } from "@/components/event/postLifecycle";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
