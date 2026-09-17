@@ -25,6 +25,9 @@ export type Database = {
           id: string
           target_type: string
           title: string
+          trigger_match_id: string | null
+          trigger_outcome: string | null
+          trigger_system_id: string | null
           visibility: string
         }
         Insert: {
@@ -37,6 +40,9 @@ export type Database = {
           id?: string
           target_type?: string
           title: string
+          trigger_match_id?: string | null
+          trigger_outcome?: string | null
+          trigger_system_id?: string | null
           visibility?: string
         }
         Update: {
@@ -49,6 +55,9 @@ export type Database = {
           id?: string
           target_type?: string
           title?: string
+          trigger_match_id?: string | null
+          trigger_outcome?: string | null
+          trigger_system_id?: string | null
           visibility?: string
         }
         Relationships: [
@@ -57,6 +66,20 @@ export type Database = {
             columns: ["event_id"]
             isOneToOne: false
             referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "effect_definitions_trigger_match_id_fkey"
+            columns: ["trigger_match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "effect_definitions_trigger_system_id_fkey"
+            columns: ["trigger_system_id"]
+            isOneToOne: false
+            referencedRelation: "game_systems"
             referencedColumns: ["id"]
           },
         ]
@@ -1063,6 +1086,10 @@ export type Database = {
       advance_turn: { Args: { _event_id: string }; Returns: Json }
       approve_objective_claim: {
         Args: { _claim_id: string; _points?: number }
+        Returns: Json
+      }
+      approve_result: {
+        Args: { _effects: Json; _notes: string; _result_id: string }
         Returns: Json
       }
       claim_objective: {
