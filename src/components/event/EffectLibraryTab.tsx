@@ -79,7 +79,11 @@ export function EffectLibraryTab({ eventId }: { eventId: string }) {
         default_start_turn: Number(draft.default_start_turn) || 1,
         default_duration: draft.default_duration ? Number(draft.default_duration) : null,
         visibility: draft.visibility,
+        trigger_outcome: draft.trigger_outcome || null,
+        trigger_system_id: draft.trigger_system_id || null,
+        trigger_match_id: draft.trigger_match_id || null,
       };
+
       const { error } = editingId
         ? await supabase.from("effect_definitions").update(payload).eq("id", editingId)
         : await supabase.from("effect_definitions").insert(payload);
