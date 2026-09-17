@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getMatchForSubmission, submitResult } from "@/lib/results.functions";
 import { DispatchReveal } from "@/components/event/HeroReveal";
 import { MediaAttachments } from "@/components/event/MediaAttachments";
+import { useMediaUrls } from "@/components/event/media";
 import { SenderBadge } from "@/components/event/SenderBadge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -60,7 +61,7 @@ function PlayerScreen() {
       const { data: player, error } = await supabase
         .from("players")
         .select(
-          "id, display_name, event_id, faction_id, factions(name, colour), events(name, current_turn, status)",
+          "id, display_name, event_id, faction_id, avatar:media!players_avatar_media_id_fkey(storage_path, alt_text), factions(name, colour), events(name, current_turn, status)",
         )
         .eq("auth_user_id", userData.user.id)
         .maybeSingle();
@@ -81,6 +82,10 @@ function PlayerScreen() {
   const playerId = me.data?.player.id;
   const currentTurn = me.data?.player.events?.current_turn ?? 0;
   const knownTurn = useRef<number | null>(null);
+  const avatarPath = me.data?.player.avatar?.storage_path ?? null;
+  const avatarUrls = useMediaUrls(avatarPath ? [avatarPath] : []);
+  const avatarUrl = avatarPath ? avatarUrls.data?.[avatarPath] : undefined;
+
 
   const feed = useQuery({
     queryKey: ["player-posts", eventId],
@@ -275,10 +280,23 @@ function PlayerScreen() {
     <main className="mx-auto w-full max-w-2xl px-5 py-8">
       <header className="panel p-6" style={{ borderTop: `6px solid ${factionColour}` }}>
         <p className="text-gothic text-sm text-muted-foreground">{player.events?.name}</p>
-        <h1 className="mt-1 text-3xl text-foreground">{player.display_name}</h1>
-        <p className="text-gothic mt-2 text-xl" style={{ color: factionColour }}>
-          {player.factions?.name ?? "Unassigned"}
-        </p>
+        <div className="mt-1 flex items-center gap-4">
+          {avatarUrl && (
+            <img
+              src={avatarUrl}
+              alt={player.avatar?.alt_text ?? `${player.display_name}'s warlord`}
+              className="size-20 shrink-0 rounded-full border-2 object-cover"
+              style={{ borderColor: factionColour }}
+            />
+          )}
+          <div className="min-w-0">
+            <h1 className="text-3xl text-foreground">{player.display_name}</h1>
+            <p className="text-gothic mt-1 text-xl" style={{ color: factionColour }}>
+              {player.factions?.name ?? "Unassigned"}
+            </p>
+          </div>
+        </div>
+
         <p className="mt-3 flex flex-wrap items-center gap-3 text-lg text-muted-foreground">
           <span>
             Turn {currentTurn} · {player.events?.status}
