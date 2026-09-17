@@ -257,9 +257,71 @@ function ResultCard({
         />
       </div>
 
+      {currentProposals.length > 0 && (
+        <div className="mt-5 space-y-3 rounded-lg border border-border p-4">
+          <p className="text-gothic text-sm text-accent">Proposed consequences</p>
+          <p className="text-base text-muted-foreground">
+            Triggered by this result. Untick anything you don't want.
+          </p>
+          {currentProposals.map((proposal, index) => (
+            <div key={proposal.key} className="space-y-3 border-t border-border pt-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  type="checkbox"
+                  id={`prop-${result.id}-${proposal.key}`}
+                  className="size-5"
+                  checked={proposal.checked}
+                  onChange={(e) => {
+                    const next = currentProposals.map((row, i) =>
+                      i === index ? { ...row, checked: e.target.checked } : row,
+                    );
+                    updateProposals(next);
+                  }}
+                />
+                <Label
+                  htmlFor={`prop-${result.id}-${proposal.key}`}
+                  className="flex-1 text-lg text-foreground"
+                >
+                  {proposal.draft.title || proposal.title}
+                </Label>
+                <Button
+                  variant="outline"
+                  className="h-11 text-base"
+                  onClick={() =>
+                    setEditingKey(editingKey === proposal.key ? null : proposal.key)
+                  }
+                >
+                  {editingKey === proposal.key ? "Close" : "Edit"}
+                </Button>
+              </div>
+              {editingKey === proposal.key && (
+                <EffectComposer
+                  eventId={eventId}
+                  currentTurn={currentTurn}
+                  matchId={result.match_id}
+                  idPrefix={`${result.id}-${proposal.key}`}
+                  hideSubmit
+                  value={proposal.draft}
+                  onChange={(draft) =>
+                    updateProposals(
+                      currentProposals.map((row, i) => (i === index ? { ...row, draft } : row)),
+                    )
+                  }
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="mt-5 flex flex-wrap gap-3">
-        <Button className="h-13 flex-1 text-lg" onClick={() => approve.mutate()}>
-          <Check className="mr-2 size-5" aria-hidden /> Approve
+        <Button
+          className="h-13 flex-1 text-lg"
+          disabled={approve.isPending}
+          onClick={() => approve.mutate(true)}
+        >
+          <Check className="mr-2 size-5" aria-hidden />{" "}
+          {currentProposals.some((p) => p.checked) ? "Approve and apply" : "Approve"}
         </Button>
         <Button
           variant="outline"
@@ -269,6 +331,18 @@ function ResultCard({
           <X className="mr-2 size-5" aria-hidden /> Reject
         </Button>
       </div>
+
+      {currentProposals.length > 0 && (
+        <Button
+          variant="ghost"
+          className="mt-3 h-12 w-full text-base"
+          disabled={approve.isPending}
+          onClick={() => approve.mutate(false)}
+        >
+          Approve without consequences
+        </Button>
+      )}
+
 
       {rejecting && (
         <div className="mt-4 space-y-2">
