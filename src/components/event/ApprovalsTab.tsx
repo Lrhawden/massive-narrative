@@ -115,9 +115,65 @@ function ResultCard({
   }
 
   const setOutcome = useMutation({
+    mutationFn: async ({ id, outcome: next }: { id: string; outcome: string }) => {
+      const { error } = await supabase.from("match_participants").update({ outcome: next }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setProposals(null);
+      queryClient.invalidateQueries({ queryKey: ["approvals", eventId] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const approve = useMutation({
+    mutationFn: async (withConsequences: boolean) => {
+      const effects = withConsequences
+        ? currentProposals
+            .filter((proposal) => proposal.checked && proposal.draft.title.trim())
+            .map((proposal) => effectDraftToPayload(proposal.draft, currentTurn + 1))
+        : [];
+      const { error } = await supabase.rpc("approve_result", {
+        _result_id: result.id,
+        _notes: notes.trim() || null,
+        _effects: effects as any,
+      });
+      if (error) throw error;
+      return effects.length;
+    },
+    onSuccess: (count) => {
+      setApproved(true);
+      toast.success(
+        count > 0
+          ? `Result approved and ${count} effect${count === 1 ? "" : "s"} queued.`
+          : "Result approved. Add any consequences below.",
+      );
+      invalidate();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const reject = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase
+        .from("results")
+        .update({ status: "rejected", reject_reason: rejectReason.trim() || null })
+        .eq("id", result.id);
+      if (error) throw error;
+      const { error: matchError } = await supabase
+        .from("matches")
+        .update({ status: "rejected" })
+        .eq("id", result.match_id);
+      if (matchError) throw matchError;
+    },
+    onSuccess: () => {
+      toast.success("Sent back to the players.");
+      invalidate();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
 
 
-  const match = result.matches;
 
   if (approved) {
     return (
