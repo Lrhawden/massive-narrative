@@ -8,12 +8,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { PickField } from "./EffectLibraryTab";
-import { EffectComposer, ScoreComposer } from "./Consequences";
+import { PickField, useDefinitions } from "./EffectLibraryTab";
+import {
+  EffectComposer,
+  ScoreComposer,
+  draftFromDefinition,
+  effectDraftToPayload,
+  type EffectDraft,
+} from "./Consequences";
 import { ClaimsQueue } from "./ClaimsQueue";
+import { matchOutcomeKey, triggerMatches } from "./triggers";
 
+type Proposal = { key: string; title: string; checked: boolean; draft: EffectDraft };
 
 const outcomes = ["win", "loss", "draw"] as const;
+
 
 export function ApprovalsTab({
   eventId,
