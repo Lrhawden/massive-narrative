@@ -7,6 +7,8 @@ import { Shield, Swords } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { claimPlayerCode } from "@/lib/player.functions";
 import { normaliseCode } from "@/lib/codes";
+import { uploadMedia } from "@/components/event/media";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
