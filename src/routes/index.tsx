@@ -35,6 +35,9 @@ function Landing() {
   const claim = useServerFn(claimPlayerCode);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [eventId, setEventId] = useState<string | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [file, setFile] = useState<File | null>(null);
 
   async function handlePlayerLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -54,12 +57,105 @@ function Landing() {
         toast.error("That code isn't recognised. Check it with your organiser.");
         return;
       }
+
+      const { data: userData } = await supabase.auth.getUser();
+      const { data: player } = await supabase
+        .from("players")
+        .select("event_id")
+        .eq("auth_user_id", userData.user?.id ?? "")
+        .maybeSingle();
+
+      if (player?.event_id) {
+        setEventId(player.event_id);
+        return;
+      }
       navigate({ to: "/play" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not sign you in.");
     } finally {
       setBusy(false);
     }
+  }
+
+  function choosePicture(next: File | null) {
+    setFile(next);
+    setPreview((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return next ? URL.createObjectURL(next) : null;
+    });
+  }
+
+  async function handlePortrait() {
+    if (!file || !eventId) {
+      navigate({ to: "/play" });
+      return;
+    }
+    setBusy(true);
+    try {
+      const media = await uploadMedia(eventId, file, "Warlord portrait");
+      const { error } = await supabase.rpc("set_my_portrait", { _media_id: media.id });
+      if (error) throw error;
+      navigate({ to: "/play" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "That picture could not be saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (eventId) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col justify-center gap-8 px-5 py-14">
+        <header className="text-center">
+          <p className="text-gothic text-sm text-accent">Muster Roll</p>
+          <h1 className="mt-2 text-3xl text-foreground">Show us your Warlord</h1>
+          <p className="mt-3 text-base text-muted-foreground">
+            Add a photo of your warlord model — it appears on your campaign page. You can skip this
+            and add one later.
+          </p>
+        </header>
+
+        <section className="panel space-y-5 p-6">
+          <div className="flex items-center gap-4">
+            <span className="size-24 shrink-0 overflow-hidden rounded-full border-2 border-border bg-muted">
+              {preview && (
+                <img src={preview} alt="Your warlord" className="size-full object-cover" />
+              )}
+            </span>
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor="warlord" className="text-base">
+                Warlord picture
+              </Label>
+              <Input
+                id="warlord"
+                type="file"
+                accept="image/*"
+                className="h-13 text-base"
+                onChange={(e) => choosePicture(e.target.files?.[0] ?? null)}
+              />
+            </div>
+          </div>
+
+          <Button
+            size="lg"
+            className="h-14 w-full text-lg"
+            disabled={busy || !file}
+            onClick={handlePortrait}
+          >
+            {busy ? "Saving…" : "Save and enter"}
+          </Button>
+          <Button
+            variant="outline"
+            size="lg"
+            className="h-13 w-full text-base"
+            disabled={busy}
+            onClick={() => navigate({ to: "/play" })}
+          >
+            Skip for now
+          </Button>
+        </section>
+      </main>
+    );
   }
 
   return (
@@ -100,6 +196,7 @@ function Landing() {
           </Button>
         </form>
       </section>
+
 
       <section className="panel p-6">
         <h2 className="flex items-center gap-2 text-xl text-foreground">
