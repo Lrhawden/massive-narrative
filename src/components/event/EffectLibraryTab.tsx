@@ -293,6 +293,86 @@ export function EffectLibraryTab({ eventId }: { eventId: string }) {
           </div>
         </div>
 
+        <div className="space-y-4 rounded-lg border border-border p-4">
+          <p className="text-gothic text-sm text-accent">Outcome trigger (optional)</p>
+          <p className="text-base text-muted-foreground">
+            When a result is approved, matching presets are proposed automatically.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-2">
+              <Label className="text-base">Fires on</Label>
+              <Select
+                value={draft.trigger_outcome || "none"}
+                onValueChange={(value) =>
+                  setDraft({ ...draft, trigger_outcome: value === "none" ? "" : value })
+                }
+              >
+                <SelectTrigger className="!h-13 text-lg" aria-label="Trigger outcome">
+                  <SelectValue placeholder="Never (manual only)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" className="text-lg">
+                    Never (manual only)
+                  </SelectItem>
+                  {triggerOutcomes.map((outcome) => (
+                    <SelectItem key={outcome} value={outcome} className="text-lg">
+                      {triggerOutcomeLabels[outcome]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-base">Game system</Label>
+              <Select
+                value={draft.trigger_system_id || "any"}
+                onValueChange={(value) =>
+                  setDraft({ ...draft, trigger_system_id: value === "any" ? "" : value })
+                }
+              >
+                <SelectTrigger className="!h-13 text-lg" aria-label="Trigger game system">
+                  <SelectValue placeholder="Any system" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any" className="text-lg">
+                    Any system
+                  </SelectItem>
+                  {systems.data?.map((system) => (
+                    <SelectItem key={system.id} value={system.id} className="text-lg">
+                      {system.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-base">Pin to match</Label>
+              <Select
+                value={draft.trigger_match_id || "any"}
+                onValueChange={(value) =>
+                  setDraft({ ...draft, trigger_match_id: value === "any" ? "" : value })
+                }
+              >
+                <SelectTrigger className="!h-13 text-lg" aria-label="Trigger match">
+                  <SelectValue placeholder="Any match" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any" className="text-lg">
+                    Any match
+                  </SelectItem>
+                  {matchList.data?.map((match) => (
+                    <SelectItem key={match.id} value={match.id} className="text-lg">
+                      {match.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </div>
+
+
+
         <div className="flex gap-3">
           <Button type="submit" size="lg" className="h-13 text-lg">
             <Plus className="mr-2 size-5" aria-hidden /> {editingId ? "Save preset" : "Add preset"}
