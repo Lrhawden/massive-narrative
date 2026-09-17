@@ -275,10 +275,23 @@ function PlayerScreen() {
     <main className="mx-auto w-full max-w-2xl px-5 py-8">
       <header className="panel p-6" style={{ borderTop: `6px solid ${factionColour}` }}>
         <p className="text-gothic text-sm text-muted-foreground">{player.events?.name}</p>
-        <h1 className="mt-1 text-3xl text-foreground">{player.display_name}</h1>
-        <p className="text-gothic mt-2 text-xl" style={{ color: factionColour }}>
-          {player.factions?.name ?? "Unassigned"}
-        </p>
+        <div className="mt-1 flex items-center gap-4">
+          {avatarUrl && (
+            <img
+              src={avatarUrl}
+              alt={player.avatar?.alt_text ?? `${player.display_name}'s warlord`}
+              className="size-20 shrink-0 rounded-full border-2 object-cover"
+              style={{ borderColor: factionColour }}
+            />
+          )}
+          <div className="min-w-0">
+            <h1 className="text-3xl text-foreground">{player.display_name}</h1>
+            <p className="text-gothic mt-1 text-xl" style={{ color: factionColour }}>
+              {player.factions?.name ?? "Unassigned"}
+            </p>
+          </div>
+        </div>
+
         <p className="mt-3 flex flex-wrap items-center gap-3 text-lg text-muted-foreground">
           <span>
             Turn {currentTurn} · {player.events?.status}
