@@ -81,6 +81,10 @@ function PlayerScreen() {
   const playerId = me.data?.player.id;
   const currentTurn = me.data?.player.events?.current_turn ?? 0;
   const knownTurn = useRef<number | null>(null);
+  const avatarPath = me.data?.player.avatar?.storage_path ?? null;
+  const avatarUrls = useMediaUrls(avatarPath ? [avatarPath] : []);
+  const avatarUrl = avatarPath ? avatarUrls.data?.[avatarPath] : undefined;
+
 
   const feed = useQuery({
     queryKey: ["player-posts", eventId],
