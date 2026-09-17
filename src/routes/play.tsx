@@ -256,6 +256,7 @@ function PlayerScreen() {
   // put until the next visit, so nobody loses their place mid-read.
   const allPosts = (feed.data ?? []) as any[];
   const sticky = useRef<Set<string>>(new Set());
+  const [showArchive, setShowArchive] = useState(false);
   const currentPosts = allPosts.filter(
     (post) => isCurrent(post, currentTurn) || sticky.current.has(post.id),
   );
@@ -831,3 +832,50 @@ function ObjectiveCard({
   );
 }
 
+
+/** One dispatch as the player sees it. */
+function DispatchCard({
+  post,
+  factionColour,
+  pinned = false,
+}: {
+  post: any;
+  factionColour: string;
+  pinned?: boolean;
+}) {
+  return (
+    <article
+      className="panel p-5"
+      style={post.unread ? { borderLeft: `6px solid ${factionColour}` } : undefined}
+    >
+      <p className="text-gothic flex items-center gap-2 text-sm text-muted-foreground">
+        {post.target_type === "player"
+          ? "For your eyes only"
+          : post.target_type === "faction"
+            ? "Faction dispatch"
+            : "Campaign dispatch"}
+        {pinned && <span className="text-accent">· always in force</span>}
+        {post.unread && <span className="text-accent">· new</span>}
+      </p>
+      {post.senders && (
+        <div className="mt-3">
+          <SenderBadge sender={post.senders} avatar={post.senders.avatar} />
+        </div>
+      )}
+      <h3 className="mt-2 text-xl text-foreground">{post.title}</h3>
+      <DispatchReveal
+        hero={(post.hero ?? null) as any}
+        body={post.body}
+        revealMode={post.reveal_mode ?? "instant"}
+        revealDelayMs={post.reveal_delay_ms ?? 2500}
+        bodyClassName="mt-3 text-lg text-muted-foreground"
+      />
+      <MediaAttachments
+        items={[...(post.post_media ?? [])]
+          .sort((a: any, b: any) => a.position - b.position)
+          .map((row: any) => row.media)
+          .filter(Boolean)}
+      />
+    </article>
+  );
+}
