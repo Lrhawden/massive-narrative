@@ -37,7 +37,7 @@ export function ApprovalsTab({
       const { data, error } = await supabase
         .from("results")
         .select(
-          "id, notes, status, created_at, match_id, matches!inner(id, name, mission, status, event_id, game_systems(name), match_participants(id, role, outcome, players(display_name)))",
+          "id, notes, status, created_at, match_id, matches!inner(id, name, mission, status, event_id, system_id, game_systems(name), match_participants(id, role, outcome, players(display_name)))",
         )
         .eq("status", "pending")
         .eq("matches.event_id", eventId)
