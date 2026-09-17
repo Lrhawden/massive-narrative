@@ -24,7 +24,7 @@ import {
 } from "./EffectLibraryTab";
 import { useEventFactions, useEventPlayers } from "./hooks";
 
-type EffectDraft = {
+export type EffectDraft = {
   title: string;
   body: string;
   category: string;
@@ -37,7 +37,7 @@ type EffectDraft = {
   source_definition_id: string | null;
 };
 
-const blankEffect = (startTurn: number): EffectDraft => ({
+export const blankEffect = (startTurn: number): EffectDraft => ({
   title: "",
   body: "",
   category: "narrative",
@@ -50,23 +50,67 @@ const blankEffect = (startTurn: number): EffectDraft => ({
   source_definition_id: null,
 });
 
+/** Turn a draft into the jsonb shape approve_result expects. */
+export function effectDraftToPayload(draft: EffectDraft, fallbackTurn: number) {
+  return {
+    title: draft.title.trim(),
+    body: draft.body.trim(),
+    category: draft.category,
+    target_type: draft.target_type,
+    target_faction_id: draft.target_faction_id,
+    target_player_id: draft.target_player_id,
+    starts_on_turn: String(Number(draft.starts_on_turn) || fallbackTurn),
+    duration_turns: draft.duration_turns,
+    visibility: draft.visibility,
+    source_definition_id: draft.source_definition_id ?? "",
+  };
+}
+
+/** Draft pre-filled from a library preset. */
+export function draftFromDefinition(definition: any, fallbackTurn: number): EffectDraft {
+  return {
+    title: definition.title,
+    body: definition.body ?? "",
+    category: definition.category,
+    target_type: definition.target_type,
+    target_faction_id: "",
+    target_player_id: "",
+    starts_on_turn: String(definition.default_start_turn ?? fallbackTurn),
+    duration_turns: definition.default_duration ? String(definition.default_duration) : "",
+    visibility: definition.visibility,
+    source_definition_id: definition.id,
+  };
+}
+
 /** Create one effect — either pre-filled from the library or written from scratch. */
 export function EffectComposer({
   eventId,
   currentTurn,
   matchId,
   onCreated,
+  value,
+  onChange,
+  hideSubmit,
+  idPrefix,
 }: {
   eventId: string;
   currentTurn: number;
   matchId?: string;
   onCreated?: () => void;
+  value?: EffectDraft;
+  onChange?: (draft: EffectDraft) => void;
+  hideSubmit?: boolean;
+  idPrefix?: string;
 }) {
   const definitions = useDefinitions(eventId);
   const factions = useEventFactions(eventId);
   const players = useEventPlayers(eventId);
   const queryClient = useQueryClient();
-  const [draft, setDraft] = useState<EffectDraft>(blankEffect(currentTurn + 1));
+  const [internal, setInternal] = useState<EffectDraft>(blankEffect(currentTurn + 1));
+  const draft = value ?? internal;
+  const setDraft = (next: EffectDraft) => (onChange ? onChange(next) : setInternal(next));
+  const fieldId = idPrefix ?? matchId ?? "manual";
+
 
   const create = useMutation({
     mutationFn: async () => {
@@ -99,28 +143,20 @@ export function EffectComposer({
   function applyPreset(id: string) {
     const preset = definitions.data?.find((row) => row.id === id);
     if (!preset) return;
-    setDraft({
-      title: preset.title,
-      body: preset.body ?? "",
-      category: preset.category,
-      target_type: preset.target_type,
-      target_faction_id: "",
-      target_player_id: "",
-      starts_on_turn: String(preset.default_start_turn ?? currentTurn + 1),
-      duration_turns: preset.default_duration ? String(preset.default_duration) : "",
-      visibility: preset.visibility,
-      source_definition_id: preset.id,
-    });
+    setDraft(draftFromDefinition(preset, currentTurn + 1));
   }
 
   return (
-    <form
+    <div
       className="space-y-4 rounded-lg border border-border p-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (draft.title.trim()) create.mutate();
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !hideSubmit && draft.title.trim() && e.target instanceof HTMLInputElement) {
+          e.preventDefault();
+          create.mutate();
+        }
       }}
     >
+
       <div className="space-y-2">
         <Label className="text-base">From the library (optional)</Label>
         <Select value={draft.source_definition_id ?? ""} onValueChange={applyPreset}>
@@ -138,11 +174,11 @@ export function EffectComposer({
       </div>
 
       <div className="space-y-2">
-        <Label className="text-base" htmlFor={`eff-title-${matchId ?? "manual"}`}>
+        <Label className="text-base" htmlFor={`eff-title-${fieldId}`}>
           Effect title
         </Label>
         <Input
-          id={`eff-title-${matchId ?? "manual"}`}
+          id={`eff-title-${fieldId}`}
           className="h-13 text-lg"
           value={draft.title}
           onChange={(e) => setDraft({ ...draft, title: e.target.value })}
@@ -151,11 +187,11 @@ export function EffectComposer({
       </div>
 
       <div className="space-y-2">
-        <Label className="text-base" htmlFor={`eff-body-${matchId ?? "manual"}`}>
+        <Label className="text-base" htmlFor={`eff-body-${fieldId}`}>
           Effect text
         </Label>
         <Textarea
-          id={`eff-body-${matchId ?? "manual"}`}
+          id={`eff-body-${fieldId}`}
           className="min-h-24 text-lg"
           value={draft.body}
           onChange={(e) => setDraft({ ...draft, body: e.target.value })}
@@ -219,11 +255,11 @@ export function EffectComposer({
         />
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
-            <Label className="text-base" htmlFor={`eff-start-${matchId ?? "manual"}`}>
+            <Label className="text-base" htmlFor={`eff-start-${fieldId}`}>
               Starts turn
             </Label>
             <Input
-              id={`eff-start-${matchId ?? "manual"}`}
+              id={`eff-start-${fieldId}`}
               className="h-13 text-lg"
               inputMode="numeric"
               value={draft.starts_on_turn}
@@ -231,11 +267,11 @@ export function EffectComposer({
             />
           </div>
           <div className="space-y-2">
-            <Label className="text-base" htmlFor={`eff-dur-${matchId ?? "manual"}`}>
+            <Label className="text-base" htmlFor={`eff-dur-${fieldId}`}>
               Duration
             </Label>
             <Input
-              id={`eff-dur-${matchId ?? "manual"}`}
+              id={`eff-dur-${fieldId}`}
               className="h-13 text-lg"
               inputMode="numeric"
               placeholder="∞"
@@ -246,11 +282,22 @@ export function EffectComposer({
         </div>
       </div>
 
-      <Button type="submit" size="lg" className="h-13 w-full text-lg">
-        <Plus className="mr-2 size-5" aria-hidden /> Add effect (pending)
-      </Button>
-    </form>
+      {!hideSubmit && (
+        <Button
+          type="button"
+          size="lg"
+          className="h-13 w-full text-lg"
+          disabled={create.isPending}
+          onClick={() => {
+            if (draft.title.trim()) create.mutate();
+          }}
+        >
+          <Plus className="mr-2 size-5" aria-hidden /> Add effect (pending)
+        </Button>
+      )}
+    </div>
   );
+
 }
 
 /** Create one score entry, released immediately or banked for later. */

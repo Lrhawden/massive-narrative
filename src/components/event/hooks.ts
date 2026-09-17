@@ -30,3 +30,33 @@ export function useEventPlayers(eventId: string) {
     },
   });
 }
+
+export function useEventSystems(eventId: string) {
+  return useQuery({
+    queryKey: ["systems", eventId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("game_systems")
+        .select("id, name")
+        .eq("event_id", eventId)
+        .order("sort_order");
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useEventMatchList(eventId: string) {
+  return useQuery({
+    queryKey: ["match-list", eventId],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("matches")
+        .select("id, name")
+        .eq("event_id", eventId)
+        .order("created_at");
+      if (error) throw error;
+      return data;
+    },
+  });
+}

@@ -8,12 +8,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { PickField } from "./EffectLibraryTab";
-import { EffectComposer, ScoreComposer } from "./Consequences";
+import { PickField, useDefinitions } from "./EffectLibraryTab";
+import {
+  EffectComposer,
+  ScoreComposer,
+  draftFromDefinition,
+  effectDraftToPayload,
+  type EffectDraft,
+} from "./Consequences";
 import { ClaimsQueue } from "./ClaimsQueue";
+import { matchOutcomeKey, triggerMatches } from "./triggers";
 
+type Proposal = { key: string; title: string; checked: boolean; draft: EffectDraft };
 
 const outcomes = ["win", "loss", "draw"] as const;
+
 
 export function ApprovalsTab({
   eventId,
@@ -28,7 +37,7 @@ export function ApprovalsTab({
       const { data, error } = await supabase
         .from("results")
         .select(
-          "id, notes, status, created_at, match_id, matches!inner(id, name, mission, status, event_id, game_systems(name), match_participants(id, role, outcome, players(display_name)))",
+          "id, notes, status, created_at, match_id, matches!inner(id, name, mission, status, event_id, system_id, game_systems(name), match_participants(id, role, outcome, players(display_name)))",
         )
         .eq("status", "pending")
         .eq("matches.event_id", eventId)
@@ -78,50 +87,77 @@ function ResultCard({
   currentTurn: number;
 }) {
   const queryClient = useQueryClient();
+  const definitions = useDefinitions(eventId);
   const [notes, setNotes] = useState<string>(result.notes ?? "");
   const [rejectReason, setRejectReason] = useState("");
   const [rejecting, setRejecting] = useState(false);
   const [approved, setApproved] = useState(false);
+  const [proposals, setProposals] = useState<Proposal[] | null>(null);
+  const [editingKey, setEditingKey] = useState<string | null>(null);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["approvals", eventId] });
     queryClient.invalidateQueries({ queryKey: ["matches", eventId] });
     queryClient.invalidateQueries({ queryKey: ["approval-count", eventId] });
+    queryClient.invalidateQueries({ queryKey: ["effects", eventId] });
   };
 
+  const match = result.matches;
+  const outcome = matchOutcomeKey(match?.match_participants);
+
+  const triggered = (definitions.data ?? []).filter((definition: any) =>
+    triggerMatches(definition, { id: result.match_id, system_id: match?.system_id ?? null }, outcome),
+  );
+
+  // Build the proposal list once the presets have loaded, keeping DM edits.
+  const currentProposals: Proposal[] =
+    proposals ??
+    triggered.map((definition: any) => ({
+      key: definition.id,
+      title: definition.title,
+      checked: true,
+      draft: draftFromDefinition(definition, currentTurn + 1),
+    }));
+
+  function updateProposals(next: Proposal[]) {
+    setProposals(next);
+  }
 
   const setOutcome = useMutation({
-    mutationFn: async ({ id, outcome }: { id: string; outcome: string }) => {
-      const { error } = await supabase.from("match_participants").update({ outcome }).eq("id", id);
+    mutationFn: async ({ id, outcome: next }: { id: string; outcome: string }) => {
+      const { error } = await supabase.from("match_participants").update({ outcome: next }).eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["approvals", eventId] }),
+    onSuccess: () => {
+      setProposals(null);
+      queryClient.invalidateQueries({ queryKey: ["approvals", eventId] });
+    },
     onError: (error: Error) => toast.error(error.message),
   });
 
   const approve = useMutation({
-    mutationFn: async () => {
-      const { data: userData } = await supabase.auth.getUser();
-      const { error } = await supabase
-        .from("results")
-        .update({
-          notes: notes.trim() || null,
-          status: "approved",
-          approved_by: userData.user?.id ?? null,
-          approved_at: new Date().toISOString(),
-        })
-        .eq("id", result.id);
+    mutationFn: async (withConsequences: boolean) => {
+      const effects = withConsequences
+        ? currentProposals
+            .filter((proposal) => proposal.checked && proposal.draft.title.trim())
+            .map((proposal) => effectDraftToPayload(proposal.draft, currentTurn + 1))
+        : [];
+      const { error } = await supabase.rpc("approve_result", {
+        _result_id: result.id,
+        _notes: notes.trim(),
+        _effects: effects as any,
+      });
       if (error) throw error;
-      const { error: matchError } = await supabase
-        .from("matches")
-        .update({ status: "approved" })
-        .eq("id", result.match_id);
-      if (matchError) throw matchError;
+      return effects.length;
     },
-    onSuccess: () => {
+    onSuccess: (count) => {
       setApproved(true);
-      toast.success("Result approved. Now apply the consequences.");
-      queryClient.invalidateQueries({ queryKey: ["matches", eventId] });
+      toast.success(
+        count > 0
+          ? `Result approved and ${count} effect${count === 1 ? "" : "s"} queued.`
+          : "Result approved. Add any consequences below.",
+      );
+      invalidate();
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -146,7 +182,7 @@ function ResultCard({
     onError: (error: Error) => toast.error(error.message),
   });
 
-  const match = result.matches;
+
 
   if (approved) {
     return (
@@ -230,9 +266,71 @@ function ResultCard({
         />
       </div>
 
+      {currentProposals.length > 0 && (
+        <div className="mt-5 space-y-3 rounded-lg border border-border p-4">
+          <p className="text-gothic text-sm text-accent">Proposed consequences</p>
+          <p className="text-base text-muted-foreground">
+            Triggered by this result. Untick anything you don't want.
+          </p>
+          {currentProposals.map((proposal, index) => (
+            <div key={proposal.key} className="space-y-3 border-t border-border pt-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  type="checkbox"
+                  id={`prop-${result.id}-${proposal.key}`}
+                  className="size-5"
+                  checked={proposal.checked}
+                  onChange={(e) => {
+                    const next = currentProposals.map((row, i) =>
+                      i === index ? { ...row, checked: e.target.checked } : row,
+                    );
+                    updateProposals(next);
+                  }}
+                />
+                <Label
+                  htmlFor={`prop-${result.id}-${proposal.key}`}
+                  className="flex-1 text-lg text-foreground"
+                >
+                  {proposal.draft.title || proposal.title}
+                </Label>
+                <Button
+                  variant="outline"
+                  className="h-11 text-base"
+                  onClick={() =>
+                    setEditingKey(editingKey === proposal.key ? null : proposal.key)
+                  }
+                >
+                  {editingKey === proposal.key ? "Close" : "Edit"}
+                </Button>
+              </div>
+              {editingKey === proposal.key && (
+                <EffectComposer
+                  eventId={eventId}
+                  currentTurn={currentTurn}
+                  matchId={result.match_id}
+                  idPrefix={`${result.id}-${proposal.key}`}
+                  hideSubmit
+                  value={proposal.draft}
+                  onChange={(draft) =>
+                    updateProposals(
+                      currentProposals.map((row, i) => (i === index ? { ...row, draft } : row)),
+                    )
+                  }
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="mt-5 flex flex-wrap gap-3">
-        <Button className="h-13 flex-1 text-lg" onClick={() => approve.mutate()}>
-          <Check className="mr-2 size-5" aria-hidden /> Approve
+        <Button
+          className="h-13 flex-1 text-lg"
+          disabled={approve.isPending}
+          onClick={() => approve.mutate(true)}
+        >
+          <Check className="mr-2 size-5" aria-hidden />{" "}
+          {currentProposals.some((p) => p.checked) ? "Approve and apply" : "Approve"}
         </Button>
         <Button
           variant="outline"
@@ -242,6 +340,18 @@ function ResultCard({
           <X className="mr-2 size-5" aria-hidden /> Reject
         </Button>
       </div>
+
+      {currentProposals.length > 0 && (
+        <Button
+          variant="ghost"
+          className="mt-3 h-12 w-full text-base"
+          disabled={approve.isPending}
+          onClick={() => approve.mutate(false)}
+        >
+          Approve without consequences
+        </Button>
+      )}
+
 
       {rejecting && (
         <div className="mt-4 space-y-2">

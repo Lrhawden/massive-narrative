@@ -15,6 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useEventMatchList, useEventSystems } from "./hooks";
+import { triggerOutcomeLabels, triggerOutcomes } from "./triggers";
+
 
 export const categories = [
   "rule_modifier",
@@ -49,12 +52,18 @@ const emptyDraft = {
   default_start_turn: "1",
   default_duration: "",
   visibility: "public",
+  trigger_outcome: "",
+  trigger_system_id: "",
+  trigger_match_id: "",
 };
 
 export function EffectLibraryTab({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
   const definitions = useDefinitions(eventId);
+  const systems = useEventSystems(eventId);
+  const matchList = useEventMatchList(eventId);
   const [draft, setDraft] = useState({ ...emptyDraft });
+
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ["definitions", eventId] });
@@ -70,7 +79,11 @@ export function EffectLibraryTab({ eventId }: { eventId: string }) {
         default_start_turn: Number(draft.default_start_turn) || 1,
         default_duration: draft.default_duration ? Number(draft.default_duration) : null,
         visibility: draft.visibility,
+        trigger_outcome: draft.trigger_outcome || null,
+        trigger_system_id: draft.trigger_system_id || null,
+        trigger_match_id: draft.trigger_match_id || null,
       };
+
       const { error } = editingId
         ? await supabase.from("effect_definitions").update(payload).eq("id", editingId)
         : await supabase.from("effect_definitions").insert(payload);
@@ -116,7 +129,9 @@ export function EffectLibraryTab({ eventId }: { eventId: string }) {
       default_start_turn: row.default_start_turn,
       default_duration: row.default_duration,
       visibility: row.visibility,
+      trigger_outcome: row.trigger_outcome,
     }));
+
     const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -142,7 +157,11 @@ export function EffectLibraryTab({ eventId }: { eventId: string }) {
           default_start_turn: Number(row.default_start_turn) || 1,
           default_duration: row.default_duration ? Number(row.default_duration) : null,
           visibility: visibilities.includes(row.visibility) ? row.visibility : "public",
+          trigger_outcome: (triggerOutcomes as readonly string[]).includes(row.trigger_outcome)
+            ? row.trigger_outcome
+            : null,
         }));
+
       if (rows.length === 0) throw new Error("No presets found in that file.");
       const { error } = await supabase.from("effect_definitions").insert(rows);
       if (error) throw error;
@@ -274,6 +293,86 @@ export function EffectLibraryTab({ eventId }: { eventId: string }) {
           </div>
         </div>
 
+        <div className="space-y-4 rounded-lg border border-border p-4">
+          <p className="text-gothic text-sm text-accent">Outcome trigger (optional)</p>
+          <p className="text-base text-muted-foreground">
+            When a result is approved, matching presets are proposed automatically.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-2">
+              <Label className="text-base">Fires on</Label>
+              <Select
+                value={draft.trigger_outcome || "none"}
+                onValueChange={(value) =>
+                  setDraft({ ...draft, trigger_outcome: value === "none" ? "" : value })
+                }
+              >
+                <SelectTrigger className="!h-13 text-lg" aria-label="Trigger outcome">
+                  <SelectValue placeholder="Never (manual only)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" className="text-lg">
+                    Never (manual only)
+                  </SelectItem>
+                  {triggerOutcomes.map((outcome) => (
+                    <SelectItem key={outcome} value={outcome} className="text-lg">
+                      {triggerOutcomeLabels[outcome]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-base">Game system</Label>
+              <Select
+                value={draft.trigger_system_id || "any"}
+                onValueChange={(value) =>
+                  setDraft({ ...draft, trigger_system_id: value === "any" ? "" : value })
+                }
+              >
+                <SelectTrigger className="!h-13 text-lg" aria-label="Trigger game system">
+                  <SelectValue placeholder="Any system" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any" className="text-lg">
+                    Any system
+                  </SelectItem>
+                  {systems.data?.map((system) => (
+                    <SelectItem key={system.id} value={system.id} className="text-lg">
+                      {system.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-base">Pin to match</Label>
+              <Select
+                value={draft.trigger_match_id || "any"}
+                onValueChange={(value) =>
+                  setDraft({ ...draft, trigger_match_id: value === "any" ? "" : value })
+                }
+              >
+                <SelectTrigger className="!h-13 text-lg" aria-label="Trigger match">
+                  <SelectValue placeholder="Any match" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any" className="text-lg">
+                    Any match
+                  </SelectItem>
+                  {matchList.data?.map((match) => (
+                    <SelectItem key={match.id} value={match.id} className="text-lg">
+                      {match.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </div>
+
+
+
         <div className="flex gap-3">
           <Button type="submit" size="lg" className="h-13 text-lg">
             <Plus className="mr-2 size-5" aria-hidden /> {editingId ? "Save preset" : "Add preset"}
@@ -313,6 +412,24 @@ export function EffectLibraryTab({ eventId }: { eventId: string }) {
               Turn {definition.default_start_turn} ·{" "}
               {definition.default_duration ? `${definition.default_duration} turns` : "permanent"}
             </p>
+            {(definition as any).trigger_outcome && (
+              <p className="mt-1 text-base text-accent">
+                Triggers on {triggerOutcomeLabels[(definition as any).trigger_outcome]}
+                {(definition as any).trigger_system_id
+                  ? ` · ${
+                      systems.data?.find((s) => s.id === (definition as any).trigger_system_id)
+                        ?.name ?? "system"
+                    }`
+                  : ""}
+                {(definition as any).trigger_match_id
+                  ? ` · ${
+                      matchList.data?.find((m) => m.id === (definition as any).trigger_match_id)
+                        ?.name ?? "match"
+                    }`
+                  : ""}
+              </p>
+            )}
+
             <div className="mt-4 flex flex-wrap gap-2">
               <Button
                 variant="outline"
@@ -329,7 +446,11 @@ export function EffectLibraryTab({ eventId }: { eventId: string }) {
                       ? String(definition.default_duration)
                       : "",
                     visibility: definition.visibility,
+                    trigger_outcome: (definition as any).trigger_outcome ?? "",
+                    trigger_system_id: (definition as any).trigger_system_id ?? "",
+                    trigger_match_id: (definition as any).trigger_match_id ?? "",
                   });
+
                 }}
               >
                 Edit
