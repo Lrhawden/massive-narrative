@@ -144,7 +144,7 @@ function ResultCard({
         : [];
       const { error } = await supabase.rpc("approve_result", {
         _result_id: result.id,
-        _notes: notes.trim() || null,
+        _notes: notes.trim(),
         _effects: effects as any,
       });
       if (error) throw error;
