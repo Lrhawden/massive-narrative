@@ -3,7 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { getDisplayFeed, type DisplayItem, type RevealItem } from "@/lib/display.functions";
+import {
+  getDisplayFeed,
+  type DisplayItem,
+  type DisplayTracker,
+  type RevealItem,
+} from "@/lib/display.functions";
 
 export const Route = createFileRoute("/display/$token")({
   ssr: false,
@@ -261,6 +266,8 @@ function DisplayScreen() {
               : `Turn ${data.event.current_turn}`}
           </p>
         </header>
+
+        <TrackerBand trackers={data.trackers} reduceMotion={reduceMotion} />
 
         <main className="flex min-h-0 flex-1 items-stretch gap-10 px-10 py-8">
           <section className="relative flex min-h-0 flex-[3] flex-col">
