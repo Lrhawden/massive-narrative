@@ -28,6 +28,7 @@ import {
 import { ApprovalsTab } from "@/components/event/ApprovalsTab";
 import { DashboardTab } from "@/components/event/DashboardTab";
 import { EffectsTab } from "@/components/event/EffectsTab";
+import { RulesTab } from "@/components/event/RulesTab";
 import { TrackersTab } from "@/components/event/TrackersTab";
 import { EffectLibraryTab } from "@/components/event/EffectLibraryTab";
 import { ImportExportTab } from "@/components/event/ImportExportTab";
@@ -198,6 +199,9 @@ function EventDetail() {
           <TabsTrigger value="trackers" className="h-11 px-4 text-base">
             Trackers
           </TabsTrigger>
+          <TabsTrigger value="rules" className="h-11 px-4 text-base">
+            Rules
+          </TabsTrigger>
           <TabsTrigger value="scores" className="h-11 px-4 text-base">
             Scores
           </TabsTrigger>
@@ -246,6 +250,9 @@ function EventDetail() {
         </TabsContent>
         <TabsContent value="trackers" className="mt-6">
           <TrackersTab eventId={eventId} />
+        </TabsContent>
+        <TabsContent value="rules" className="mt-6">
+          <RulesTab eventId={eventId} />
         </TabsContent>
         <TabsContent value="scores" className="mt-6">
           <ScoresTab eventId={eventId} currentTurn={currentTurn} />
