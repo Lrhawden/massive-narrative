@@ -60,11 +60,31 @@ export type RevealItem = {
   turn: number | null;
 };
 
+export type DisplayTracker = {
+  id: string;
+  name: string;
+  kind: "counter" | "item_set";
+  scope: "faction" | "global";
+  target: number | null;
+  states: { key: string; label: string; colour: string }[] | null;
+  values: { faction_id: string; faction: string; colour: string; value: number }[];
+  global_value: number | null;
+  items: {
+    id: string;
+    hidden: boolean;
+    label: string | null;
+    state: string | null;
+    held_by_name: string | null;
+    held_by_colour: string | null;
+  }[];
+};
+
 export type DisplayFeed = {
   event: { id: string; name: string; current_turn: number; status: string };
   factions: { id: string; name: string; colour: string; total: number }[];
   timeline: DisplayItem[];
   active_effects: { id: string; title: string; body: string | null; category: string }[];
+  trackers: DisplayTracker[];
   reveal: RevealItem[] | null;
   next_token: string | null;
 } | null;
