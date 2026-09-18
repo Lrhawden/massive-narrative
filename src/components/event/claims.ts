@@ -15,12 +15,12 @@ export const claimLimitLabels: Record<string, string> = {
   once_per_event: "First only",
 };
 
-/** Pending results plus pending objective claims, for the Approvals tab badge. */
+/** Pending results, objective claims and tracker requests, for the Approvals badge. */
 export function usePendingApprovalCount(eventId: string) {
   return useQuery({
     queryKey: ["approval-count", eventId],
     queryFn: async () => {
-      const [results, claims] = await Promise.all([
+      const [results, claims, trackers] = await Promise.all([
         supabase
           .from("results")
           .select("id, matches!inner(event_id)", { count: "exact", head: true })
@@ -31,8 +31,13 @@ export function usePendingApprovalCount(eventId: string) {
           .select("id", { count: "exact", head: true })
           .eq("status", "pending")
           .eq("event_id", eventId),
+        supabase
+          .from("tracker_requests")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending")
+          .eq("event_id", eventId),
       ]);
-      return (results.count ?? 0) + (claims.count ?? 0);
+      return (results.count ?? 0) + (claims.count ?? 0) + (trackers.count ?? 0);
     },
   });
 }
