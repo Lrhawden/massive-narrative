@@ -134,6 +134,20 @@
       "when": 1789674615937,
       "tag": "0018_post_lifecycle_expiry_archive_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1789710267049,
+      "tag": "0019_trackers",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1789710313847,
+      "tag": "0020_trackers_display_pack_clone",
+      "breakpoints": true
     }
   ]
 }

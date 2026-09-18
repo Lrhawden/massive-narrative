@@ -1106,6 +1106,300 @@ export type Database = {
           },
         ]
       }
+      tracker_items: {
+        Row: {
+          detail: string | null
+          held_by: string | null
+          hidden: boolean
+          id: string
+          label: string
+          sort_order: number
+          state: string
+          tracker_id: string
+        }
+        Insert: {
+          detail?: string | null
+          held_by?: string | null
+          hidden?: boolean
+          id?: string
+          label: string
+          sort_order?: number
+          state: string
+          tracker_id: string
+        }
+        Update: {
+          detail?: string | null
+          held_by?: string | null
+          hidden?: boolean
+          id?: string
+          label?: string
+          sort_order?: number
+          state?: string
+          tracker_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracker_items_held_by_fkey"
+            columns: ["held_by"]
+            isOneToOne: false
+            referencedRelation: "factions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tracker_items_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tracker_log: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          event_id: string
+          faction_id: string | null
+          from_value: string | null
+          id: string
+          item_id: string | null
+          reason: string | null
+          to_value: string | null
+          tracker_id: string
+          turn: number
+        }
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          event_id: string
+          faction_id?: string | null
+          from_value?: string | null
+          id?: string
+          item_id?: string | null
+          reason?: string | null
+          to_value?: string | null
+          tracker_id: string
+          turn: number
+        }
+        Update: {
+          changed_by?: string | null
+          created_at?: string
+          event_id?: string
+          faction_id?: string | null
+          from_value?: string | null
+          id?: string
+          item_id?: string | null
+          reason?: string | null
+          to_value?: string | null
+          tracker_id?: string
+          turn?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracker_log_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tracker_log_faction_id_fkey"
+            columns: ["faction_id"]
+            isOneToOne: false
+            referencedRelation: "factions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tracker_log_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "tracker_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tracker_log_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tracker_requests: {
+        Row: {
+          created_at: string
+          event_id: string
+          id: string
+          item_id: string | null
+          note: string | null
+          player_id: string
+          requested_value: string | null
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          tracker_id: string
+          turn: number
+        }
+        Insert: {
+          created_at?: string
+          event_id: string
+          id?: string
+          item_id?: string | null
+          note?: string | null
+          player_id: string
+          requested_value?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          tracker_id: string
+          turn?: number
+        }
+        Update: {
+          created_at?: string
+          event_id?: string
+          id?: string
+          item_id?: string | null
+          note?: string | null
+          player_id?: string
+          requested_value?: string | null
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          tracker_id?: string
+          turn?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracker_requests_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tracker_requests_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "tracker_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tracker_requests_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tracker_requests_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tracker_values: {
+        Row: {
+          faction_id: string | null
+          id: string
+          tracker_id: string
+          value: number
+        }
+        Insert: {
+          faction_id?: string | null
+          id?: string
+          tracker_id: string
+          value?: number
+        }
+        Update: {
+          faction_id?: string | null
+          id?: string
+          tracker_id?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tracker_values_faction_id_fkey"
+            columns: ["faction_id"]
+            isOneToOne: false
+            referencedRelation: "factions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tracker_values_tracker_id_fkey"
+            columns: ["tracker_id"]
+            isOneToOne: false
+            referencedRelation: "trackers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trackers: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          event_id: string
+          id: string
+          kind: string
+          name: string
+          points_per_unit: number | null
+          points_state: string | null
+          scope: string
+          show_on_display: boolean
+          show_to_players: boolean
+          sort_order: number
+          states: Json | null
+          target: number | null
+          visibility: string
+        }
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          event_id: string
+          id?: string
+          kind: string
+          name: string
+          points_per_unit?: number | null
+          points_state?: string | null
+          scope?: string
+          show_on_display?: boolean
+          show_to_players?: boolean
+          sort_order?: number
+          states?: Json | null
+          target?: number | null
+          visibility?: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          event_id?: string
+          id?: string
+          kind?: string
+          name?: string
+          points_per_unit?: number | null
+          points_state?: string | null
+          scope?: string
+          show_on_display?: boolean
+          show_to_players?: boolean
+          sort_order?: number
+          states?: Json | null
+          target?: number | null
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trackers_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       turn_log: {
         Row: {
           changes: Json
@@ -1146,6 +1440,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      adjust_tracker_value: {
+        Args: {
+          _delta: number
+          _faction_id: string
+          _reason?: string
+          _tracker_id: string
+        }
+        Returns: Json
+      }
       advance_turn: { Args: { _event_id: string }; Returns: Json }
       apply_score_caps: {
         Args: {
@@ -1171,6 +1474,10 @@ export type Database = {
         Args: { _effects: Json; _notes: string; _result_id: string }
         Returns: Json
       }
+      approve_tracker_request: {
+        Args: { _request_id: string; _value?: string }
+        Returns: Json
+      }
       claim_objective: {
         Args: { _notes?: string; _objective_id: string }
         Returns: string
@@ -1185,6 +1492,7 @@ export type Database = {
       }
       delete_event: { Args: { _event_id: string }; Returns: Json }
       display_feed: { Args: { _token: string }; Returns: Json }
+      display_trackers: { Args: { _event_id: string }; Returns: Json }
       export_campaign: { Args: { _event_id: string }; Returns: Json }
       generate_login_code: { Args: never; Returns: string }
       hard_delete_post: { Args: { _post_id: string }; Returns: undefined }
@@ -1200,12 +1508,31 @@ export type Database = {
       my_player_id: { Args: never; Returns: string }
       my_score_headroom: { Args: never; Returns: Json }
       player_score_feed: { Args: never; Returns: Json }
+      player_trackers: { Args: never; Returns: Json }
       preview_advance_turn: { Args: { _event_id: string }; Returns: Json }
       reject_objective_claim: {
         Args: { _claim_id: string; _note?: string }
         Returns: undefined
       }
+      reject_tracker_request: {
+        Args: { _note?: string; _request_id: string }
+        Returns: undefined
+      }
+      request_tracker_change: {
+        Args: {
+          _item_id: string
+          _note?: string
+          _requested_value: string
+          _tracker_id: string
+        }
+        Returns: string
+      }
+      reset_tracker_items: {
+        Args: { _state: string; _tracker_id: string }
+        Returns: number
+      }
       reveal_sealed: { Args: { _event_id: string }; Returns: Json }
+      reveal_tracker_items: { Args: { _tracker_id: string }; Returns: number }
       score_headroom: {
         Args: { _event_id: string; _player_id: string; _turn: number }
         Returns: Json
@@ -1220,7 +1547,27 @@ export type Database = {
         Returns: Json
       }
       set_my_portrait: { Args: { _media_id: string }; Returns: undefined }
+      set_tracker_item_state: {
+        Args: {
+          _held_by?: string
+          _item_id: string
+          _reason?: string
+          _state: string
+        }
+        Returns: Json
+      }
       sweep_posts: { Args: { _event_id: string }; Returns: number }
+      tracker_award: {
+        Args: {
+          _faction_id: string
+          _reason: string
+          _tracker: Database["public"]["Tables"]["trackers"]["Row"]
+          _units: number
+        }
+        Returns: undefined
+      }
+      tracker_snapshot: { Args: { _event_id: string }; Returns: Json }
+      tracker_visible_to_me: { Args: { _tracker_id: string }; Returns: boolean }
       undo_turn: { Args: { _event_id: string }; Returns: Json }
     }
     Enums: {
