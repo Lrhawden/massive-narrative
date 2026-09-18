@@ -25,6 +25,7 @@ const parts = [
   { key: "media", label: "Media" },
   { key: "objectives", label: "Objectives (public and faction only)" },
   { key: "posts", label: "Dispatches (copied as drafts)" },
+  { key: "trackers", label: "Trackers (items reset to their first state)" },
 ] as const;
 
 type PartKey = (typeof parts)[number]["key"];
