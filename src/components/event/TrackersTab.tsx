@@ -154,11 +154,12 @@ function TrackerCard({ eventId, tracker }: { eventId: string; tracker: StaffTrac
 
   const bump = useMutation({
     mutationFn: async ({ factionId, delta }: { factionId: string | null; delta: number }) => {
+      const why = reason.trim();
       const { error } = await supabase.rpc("adjust_tracker_value", {
         _tracker_id: tracker.id,
-        _faction_id: factionId,
+        _faction_id: factionId as string,
         _delta: delta,
-        _reason: reason.trim() || null,
+        ...(why ? { _reason: why } : {}),
       });
       if (error) throw error;
     },
@@ -179,11 +180,12 @@ function TrackerCard({ eventId, tracker }: { eventId: string; tracker: StaffTrac
       state: string;
       heldBy?: string | null;
     }) => {
+      const why = reason.trim();
       const { error } = await supabase.rpc("set_tracker_item_state", {
         _item_id: itemId,
         _state: state,
-        _held_by: heldBy ?? null,
-        _reason: reason.trim() || null,
+        ...(heldBy ? { _held_by: heldBy } : {}),
+        ...(why ? { _reason: why } : {}),
       });
       if (error) throw error;
     },

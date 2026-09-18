@@ -11,6 +11,7 @@ import { DispatchReveal } from "@/components/event/HeroReveal";
 import { MediaAttachments } from "@/components/event/MediaAttachments";
 import { useMediaUrls } from "@/components/event/media";
 import { SenderBadge } from "@/components/event/SenderBadge";
+import { PlayerTrackers } from "@/components/event/PlayerTrackers";
 import { isArchived, isCurrent } from "@/components/event/postLifecycle";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -538,6 +539,8 @@ function PlayerScreen() {
           )}
         </section>
       )}
+
+      <PlayerTrackers eventId={eventId} playerId={playerId} />
 
       <Button variant="outline" className="mt-10 h-14 w-full text-lg" onClick={leave}>
         <LogOut className="mr-2 size-5" aria-hidden /> Sign out

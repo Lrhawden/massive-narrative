@@ -3,7 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { getDisplayFeed, type DisplayItem, type RevealItem } from "@/lib/display.functions";
+import {
+  getDisplayFeed,
+  type DisplayItem,
+  type DisplayTracker,
+  type RevealItem,
+} from "@/lib/display.functions";
 
 export const Route = createFileRoute("/display/$token")({
   ssr: false,
@@ -58,6 +63,136 @@ function stabiliseLinks(timeline: DisplayItem[]) {
     }
   }
   return timeline;
+}
+
+/**
+ * Current state of the board: a persistent band, not a timeline slot. Anything
+ * that moved since the last poll glows briefly so people looking up see it.
+ * With no trackers in play it renders nothing and the layout closes up.
+ */
+function TrackerBand({
+  trackers,
+  reduceMotion,
+}: {
+  trackers: DisplayTracker[] | undefined;
+  reduceMotion: boolean;
+}) {
+  const previous = useRef<Map<string, string>>(new Map());
+  const [moved, setMoved] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!trackers) return;
+    const now = new Map<string, string>();
+    for (const tracker of trackers) {
+      if (tracker.kind === "counter") {
+        now.set(`${tracker.id}:global`, String(tracker.global_value ?? ""));
+        for (const row of tracker.values) {
+          now.set(`${tracker.id}:${row.faction_id}`, String(row.value));
+        }
+      }
+      for (const item of tracker.items) {
+        now.set(item.id, `${item.hidden ? "?" : item.state}`);
+      }
+    }
+    const changed = new Set<string>();
+    if (previous.current.size > 0) {
+      for (const [key, value] of now) {
+        if (previous.current.get(key) !== value) changed.add(key);
+      }
+    }
+    previous.current = now;
+    if (changed.size === 0) return;
+    setMoved(changed);
+    const timer = setTimeout(() => setMoved(new Set()), 6000);
+    return () => clearTimeout(timer);
+  }, [trackers]);
+
+  if (!trackers || trackers.length === 0) return null;
+
+  const glow = (key: string) =>
+    moved.has(key) && !reduceMotion
+      ? { boxShadow: "0 0 0 3px var(--accent)", transition: "box-shadow 1s ease-out" }
+      : { transition: reduceMotion ? "none" : "box-shadow 2s ease-out" };
+
+  return (
+    <section className="flex shrink-0 flex-wrap items-stretch gap-8 border-b border-border px-10 py-5">
+      {trackers.map((tracker) => (
+        <div key={tracker.id} className="min-w-[18rem] flex-1">
+          <h2 className="text-gothic text-2xl tracking-widest text-muted-foreground">
+            {tracker.name}
+          </h2>
+          {tracker.kind === "counter" ? (
+            <ul className="mt-2 space-y-2">
+              {(tracker.scope === "global"
+                ? [
+                    {
+                      faction_id: "global",
+                      faction: "Campaign",
+                      colour: "#C89B4A",
+                      value: tracker.global_value ?? 0,
+                    },
+                  ]
+                : tracker.values
+              ).map((row) => (
+                <li
+                  key={row.faction_id}
+                  className="rounded-md px-1"
+                  style={glow(`${tracker.id}:${row.faction_id}`)}
+                >
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="text-2xl text-foreground">{row.faction}</span>
+                    <span className="text-gothic text-3xl text-accent">
+                      {row.value}
+                      {tracker.target != null && ` / ${tracker.target}`}
+                    </span>
+                  </div>
+                  <div className="mt-1 h-3 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round(
+                            (row.value /
+                              Math.max(1, tracker.target ?? 0, ...tracker.values.map((v) => v.value))) *
+                              100,
+                          ),
+                        )}%`,
+                        backgroundColor: row.colour,
+                        transition: reduceMotion ? "none" : "width 1.2s ease-out",
+                      }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {tracker.items.map((item) => {
+                const colour =
+                  (tracker.states ?? []).find((state) => state.key === item.state)?.colour ??
+                  "#3A3A3A";
+                return (
+                  <li
+                    key={item.id}
+                    className="rounded-md px-3 py-2 text-xl"
+                    style={{
+                      backgroundColor: item.hidden ? "#1C1C1C" : colour,
+                      color: item.hidden ? "transparent" : "#0B0B0B",
+                      minWidth: "6rem",
+                      ...glow(item.id),
+                    }}
+                  >
+                    {item.hidden ? "—" : item.label}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      ))}
+    </section>
+  );
 }
 
 function Curtain({
@@ -261,6 +396,8 @@ function DisplayScreen() {
               : `Turn ${data.event.current_turn}`}
           </p>
         </header>
+
+        <TrackerBand trackers={data.trackers} reduceMotion={reduceMotion} />
 
         <main className="flex min-h-0 flex-1 items-stretch gap-10 px-10 py-8">
           <section className="relative flex min-h-0 flex-[3] flex-col">

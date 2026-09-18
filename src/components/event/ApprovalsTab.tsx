@@ -17,6 +17,7 @@ import {
   type EffectDraft,
 } from "./Consequences";
 import { ClaimsQueue } from "./ClaimsQueue";
+import { TrackerRequestsQueue } from "./TrackerRequestsQueue";
 import { matchOutcomeKey, triggerMatches } from "./triggers";
 
 type Proposal = { key: string; title: string; checked: boolean; draft: EffectDraft };
@@ -70,6 +71,13 @@ export function ApprovalsTab({
         <h3 className="text-2xl text-foreground">Objective claims</h3>
         <div className="mt-4">
           <ClaimsQueue eventId={eventId} currentTurn={currentTurn} />
+        </div>
+      </section>
+
+      <section>
+        <h3 className="text-2xl text-foreground">Tracker requests</h3>
+        <div className="mt-4">
+          <TrackerRequestsQueue eventId={eventId} />
         </div>
       </section>
     </div>
