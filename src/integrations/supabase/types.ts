@@ -968,6 +968,82 @@ export type Database = {
           },
         ]
       }
+      rules_entries: {
+        Row: {
+          available_from_turn: number | null
+          body: string
+          category: string
+          created_at: string
+          enabled: boolean
+          event_id: string
+          faction_id: string | null
+          id: string
+          media_id: string | null
+          pinned: boolean
+          sort_order: number
+          stat_block: Json | null
+          summary: string | null
+          title: string
+          visibility: string
+        }
+        Insert: {
+          available_from_turn?: number | null
+          body: string
+          category?: string
+          created_at?: string
+          enabled?: boolean
+          event_id: string
+          faction_id?: string | null
+          id?: string
+          media_id?: string | null
+          pinned?: boolean
+          sort_order?: number
+          stat_block?: Json | null
+          summary?: string | null
+          title: string
+          visibility?: string
+        }
+        Update: {
+          available_from_turn?: number | null
+          body?: string
+          category?: string
+          created_at?: string
+          enabled?: boolean
+          event_id?: string
+          faction_id?: string | null
+          id?: string
+          media_id?: string | null
+          pinned?: boolean
+          sort_order?: number
+          stat_block?: Json | null
+          summary?: string | null
+          title?: string
+          visibility?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rules_entries_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rules_entries_faction_id_fkey"
+            columns: ["faction_id"]
+            isOneToOne: false
+            referencedRelation: "factions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rules_entries_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       score_events: {
         Row: {
           awarded_on_turn: number | null
