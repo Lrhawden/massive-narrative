@@ -56,9 +56,9 @@ export function PlayerTrackers({
       if (!asking) return;
       const { error } = await supabase.rpc("request_tracker_change", {
         _tracker_id: asking.tracker.id,
-        _item_id: asking.item?.id ?? null,
-        _requested_value: value.trim() || null,
-        _note: note.trim() || null,
+        _item_id: (asking.item?.id ?? undefined) as string | undefined,
+        _requested_value: (value.trim() || undefined) as string | undefined,
+        _note: note.trim() || undefined,
       });
       if (error) throw error;
     },

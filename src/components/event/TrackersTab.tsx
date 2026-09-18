@@ -156,9 +156,9 @@ function TrackerCard({ eventId, tracker }: { eventId: string; tracker: StaffTrac
     mutationFn: async ({ factionId, delta }: { factionId: string | null; delta: number }) => {
       const { error } = await supabase.rpc("adjust_tracker_value", {
         _tracker_id: tracker.id,
-        _faction_id: factionId,
+        _faction_id: factionId as string,
         _delta: delta,
-        _reason: reason.trim() || null,
+        _reason: reason.trim() || undefined,
       });
       if (error) throw error;
     },
@@ -182,8 +182,8 @@ function TrackerCard({ eventId, tracker }: { eventId: string; tracker: StaffTrac
       const { error } = await supabase.rpc("set_tracker_item_state", {
         _item_id: itemId,
         _state: state,
-        _held_by: heldBy ?? null,
-        _reason: reason.trim() || null,
+        _held_by: (heldBy ?? undefined) as string | undefined,
+        _reason: reason.trim() || undefined,
       });
       if (error) throw error;
     },

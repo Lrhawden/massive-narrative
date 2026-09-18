@@ -38,7 +38,7 @@ export function TrackerBoard({
           {tracker.kind === "counter" ? (
             <CounterRows tracker={tracker} />
           ) : (
-            <ItemTiles tracker={tracker} onItemAction={onItemAction} />
+            <ItemTiles tracker={tracker} {...(onItemAction ? { onItemAction } : {})} />
           )}
         </div>
       ))}

@@ -69,7 +69,7 @@ function RequestCard({ eventId, request }: { eventId: string; request: any }) {
     mutationFn: async () => {
       const { error } = await supabase.rpc("approve_tracker_request", {
         _request_id: request.id,
-        _value: value || null,
+        _value: value || undefined,
       });
       if (error) throw error;
     },
@@ -84,7 +84,7 @@ function RequestCard({ eventId, request }: { eventId: string; request: any }) {
     mutationFn: async () => {
       const { error } = await supabase.rpc("reject_tracker_request", {
         _request_id: request.id,
-        _note: note.trim() || null,
+        _note: note.trim() || undefined,
       });
       if (error) throw error;
     },
