@@ -1492,6 +1492,7 @@ export type Database = {
       }
       delete_event: { Args: { _event_id: string }; Returns: Json }
       display_feed: { Args: { _token: string }; Returns: Json }
+      display_trackers: { Args: { _event_id: string }; Returns: Json }
       export_campaign: { Args: { _event_id: string }; Returns: Json }
       generate_login_code: { Args: never; Returns: string }
       hard_delete_post: { Args: { _post_id: string }; Returns: undefined }
