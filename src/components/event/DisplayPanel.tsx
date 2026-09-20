@@ -21,6 +21,8 @@ import {
 export function DisplayPanel({ eventId, status }: { eventId: string; status: string }) {
   const queryClient = useQueryClient();
   const canvas = useRef<HTMLCanvasElement | null>(null);
+  const galleryCanvas = useRef<HTMLCanvasElement | null>(null);
+
   const [confirmReveal, setConfirmReveal] = useState(false);
 
   const display = useQuery({
@@ -51,12 +53,20 @@ export function DisplayPanel({ eventId, status }: { eventId: string; status: str
 
   const token = display.data?.display_token ?? null;
   const enabled = display.data?.display_enabled ?? false;
-  const url = token ? `${typeof window === "undefined" ? "" : window.location.origin}/display/${token}` : "";
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const url = token ? `${origin}/display/${token}` : "";
+  const galleryUrl = token ? `${origin}/gallery/${token}` : "";
 
   useEffect(() => {
     if (!canvas.current || !url || !enabled) return;
     void QRCode.toCanvas(canvas.current, url, { width: 160, margin: 1 });
   }, [url, enabled]);
+
+  useEffect(() => {
+    if (!galleryCanvas.current || !galleryUrl || !enabled) return;
+    void QRCode.toCanvas(galleryCanvas.current, galleryUrl, { width: 160, margin: 1 });
+  }, [galleryUrl, enabled]);
+
 
   const configure = useMutation({
     mutationFn: async (opts: { enabled: boolean; regenerate?: boolean }) => {
@@ -145,6 +155,33 @@ export function DisplayPanel({ eventId, status }: { eventId: string; status: str
           </div>
         </div>
       )}
+
+      {enabled && token && (
+        <div className="mt-6 border-t border-border pt-5">
+          <h3 className="text-lg text-foreground">Share the gallery</h3>
+          <p className="mt-2 text-base text-muted-foreground">
+            Every photo from the weekend, no sign-in needed — good for the club group chat
+            afterwards.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-5">
+            <canvas ref={galleryCanvas} className="rounded-lg border border-border bg-card p-2" />
+            <div className="min-w-0 flex-1">
+              <p className="dispatch break-all text-base text-muted-foreground">{galleryUrl}</p>
+              <Button
+                variant="outline"
+                className="mt-3 h-12 text-base"
+                onClick={() => {
+                  void navigator.clipboard.writeText(galleryUrl);
+                  toast.success("Gallery link copied.");
+                }}
+              >
+                <Copy className="mr-2 size-4" aria-hidden /> Copy gallery link
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
 
       <div className="mt-6 border-t border-border pt-5">
         <h3 className="text-lg text-foreground">Secret objectives</h3>

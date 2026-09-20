@@ -37,6 +37,8 @@ export const Route = createFileRoute("/display/$token")({
 });
 
 const PAGE_MS = 14000;
+const MOMENT_MS = 10000;
+
 const REVEAL_HOLD_MS = 9000;
 const POLL_MS = 15000;
 const WATCHDOG_MS = 90000;
@@ -238,10 +240,14 @@ function DisplayScreen() {
   if (feed.data) lastGood.current = feed.data;
   const data = feed.data ?? lastGood.current;
 
-  const timeline = useMemo(
-    () => stabiliseLinks((data?.timeline ?? []).filter(isRenderable)),
-    [data],
-  );
+  // A pinned photograph comes round twice in a loop, so the shots worth seeing
+  // land in front of more people.
+  const timeline = useMemo(() => {
+    const items = stabiliseLinks((data?.timeline ?? []).filter(isRenderable));
+    const pinned = items.filter((item) => item.kind === "moment" && item.pinned);
+    return pinned.length > 0 ? [...items, ...pinned] : items;
+  }, [data]);
+
   const reveal = data?.reveal ?? null;
 
   const [index, setIndex] = useState(0);
@@ -405,7 +411,8 @@ function DisplayScreen() {
               <RevealStage item={reveal[revealIndex]!} reduceMotion={reduceMotion} />
             ) : item ? (
               <Stage
-                key={item.id}
+                key={`${index}-${item.id}`}
+
                 item={item}
                 index={index}
                 live={live}
@@ -466,6 +473,7 @@ function DisplayScreen() {
  * video plays on the big screen instead of sitting unseen behind a photo.
  */
 function stageMediaFor(item: DisplayItem) {
+  if (item.kind === "moment") return item.hero ?? null;
   if (item.kind !== "dispatch") return null;
   const attachments = item.media ?? [];
   if (item.hero?.kind === "video") return item.hero;
@@ -496,8 +504,10 @@ function isRenderable(item: DisplayItem) {
   if (item.kind === "score") return typeof item.points === "number";
   if (item.kind === "effect") return Boolean(item.title);
   if (item.kind === "match") return Boolean(item.title);
+  if (item.kind === "moment") return Boolean(item.hero?.url);
   return false;
 }
+
 
 /* ------------------------------------------------------------------ stage */
 
@@ -517,6 +527,36 @@ function Stage({
   const body = bodyTextFor(item);
   const hero = stageMediaFor(item);
   const still = stillMediaFor(item, hero);
+
+  // A photograph from the table: the picture fills the stage and the caption
+  // sits large across the lower third, nothing else competing with it.
+  if (item.kind === "moment") {
+    return (
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg">
+        {hero && (
+          <HeroLayer media={hero} fallback={null} index={index} reduceMotion={reduceMotion} />
+        )}
+        <div className="relative flex min-h-0 flex-1 flex-col justify-end bg-gradient-to-t from-background via-background/60 to-transparent p-8">
+          {live && (
+            <p className="text-gothic shrink-0 text-2xl tracking-[0.4em] text-accent">
+              Just photographed
+            </p>
+          )}
+          {item.body && (
+            <p className="mt-3 shrink-0 text-5xl leading-tight text-foreground xl:text-6xl">
+              {item.body}
+            </p>
+          )}
+          <p className="text-gothic mt-4 shrink-0 text-2xl tracking-[0.4em] text-muted-foreground capitalize">
+            Turn {item.turn}
+            {item.category ? ` · ${item.category}` : ""}
+            {item.faction ? ` · ${item.faction}` : ""}
+          </p>
+        </div>
+        <Dwell ms={MOMENT_MS} onDone={onDone} />
+      </div>
+    );
+  }
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg">
@@ -558,6 +598,7 @@ function Stage({
     </div>
   );
 }
+
 
 function Dwell({ ms, onDone }: { ms: number; onDone: () => void }) {
   useEffect(() => {

@@ -489,6 +489,77 @@ export type Database = {
           },
         ]
       }
+      moments: {
+        Row: {
+          caption: string | null
+          created_at: string
+          event_id: string
+          faction_id: string | null
+          hidden: boolean
+          id: string
+          media_id: string
+          pinned: boolean
+          player_id: string | null
+          tag: string | null
+          turn: number
+        }
+        Insert: {
+          caption?: string | null
+          created_at?: string
+          event_id: string
+          faction_id?: string | null
+          hidden?: boolean
+          id?: string
+          media_id: string
+          pinned?: boolean
+          player_id?: string | null
+          tag?: string | null
+          turn: number
+        }
+        Update: {
+          caption?: string | null
+          created_at?: string
+          event_id?: string
+          faction_id?: string | null
+          hidden?: boolean
+          id?: string
+          media_id?: string
+          pinned?: boolean
+          player_id?: string | null
+          tag?: string | null
+          turn?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "moments_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moments_faction_id_fkey"
+            columns: ["faction_id"]
+            isOneToOne: false
+            referencedRelation: "factions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moments_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "media"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "moments_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       objective_claims: {
         Row: {
           cap_applied: string | null
@@ -1570,6 +1641,7 @@ export type Database = {
       display_feed: { Args: { _token: string }; Returns: Json }
       display_trackers: { Args: { _event_id: string }; Returns: Json }
       export_campaign: { Args: { _event_id: string }; Returns: Json }
+      gallery_feed: { Args: { _token: string }; Returns: Json }
       generate_login_code: { Args: never; Returns: string }
       hard_delete_post: { Args: { _post_id: string }; Returns: undefined }
       import_campaign: {

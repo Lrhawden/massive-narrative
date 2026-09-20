@@ -12,6 +12,8 @@ import { MediaAttachments } from "@/components/event/MediaAttachments";
 import { useMediaUrls } from "@/components/event/media";
 import { SenderBadge } from "@/components/event/SenderBadge";
 import { PlayerRules } from "@/components/event/PlayerRules";
+import { PlayerGallery } from "@/components/event/PlayerGallery";
+
 import { PlayerTrackers } from "@/components/event/PlayerTrackers";
 import { isArchived, isCurrent } from "@/components/event/postLifecycle";
 import { Button } from "@/components/ui/button";
@@ -544,6 +546,9 @@ function PlayerScreen() {
       <PlayerTrackers eventId={eventId} playerId={playerId} />
 
       <PlayerRules eventId={eventId} />
+
+      <PlayerGallery eventId={eventId} />
+
 
       <Button variant="outline" className="mt-10 h-14 w-full text-lg" onClick={leave}>
         <LogOut className="mr-2 size-5" aria-hidden /> Sign out
