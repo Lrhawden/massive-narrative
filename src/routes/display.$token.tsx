@@ -176,7 +176,7 @@ function TrackerBand({
                   "#3A3A3A";
                 return (
                   <li
-                    key={item.id}
+                    key={`${index}-${item.id}`}
                     className="rounded-md px-3 py-2 text-xl"
                     style={{
                       backgroundColor: item.hidden ? "#1C1C1C" : colour,
