@@ -33,6 +33,9 @@ import { TrackersTab } from "@/components/event/TrackersTab";
 import { EffectLibraryTab } from "@/components/event/EffectLibraryTab";
 import { ImportExportTab } from "@/components/event/ImportExportTab";
 import { MediaTab } from "@/components/event/MediaTab";
+import { MomentsTab } from "@/components/event/MomentsTab";
+import { MomentCamera } from "@/components/event/MomentCamera";
+
 import { ObjectivesTab } from "@/components/event/ObjectivesTab";
 import { ScoresTab } from "@/components/event/ScoresTab";
 import { SendersTab } from "@/components/event/SendersTab";
@@ -211,9 +214,13 @@ function EventDetail() {
           <TabsTrigger value="media" className="h-11 px-4 text-base">
             Media
           </TabsTrigger>
+          <TabsTrigger value="moments" className="h-11 px-4 text-base">
+            Photos
+          </TabsTrigger>
           <TabsTrigger value="pack" className="h-11 px-4 text-base">
             Import / Export
           </TabsTrigger>
+
         </TabsList>
 
         <TabsContent value="dashboard" className="mt-6">
@@ -263,11 +270,17 @@ function EventDetail() {
         <TabsContent value="media" className="mt-6">
           <MediaTab eventId={eventId} />
         </TabsContent>
+        <TabsContent value="moments" className="mt-6">
+          <MomentsTab eventId={eventId} />
+        </TabsContent>
         <TabsContent value="pack" className="mt-6">
           <ImportExportTab eventId={eventId} eventName={event.data?.name ?? "campaign"} />
         </TabsContent>
       </Tabs>
+
+      <MomentCamera eventId={eventId} turn={currentTurn} />
     </main>
+
   );
 }
 
