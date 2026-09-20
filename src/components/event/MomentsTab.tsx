@@ -57,13 +57,14 @@ export function MomentsTab({ eventId }: { eventId: string }) {
   };
 
   const update = useMutation({
-    mutationFn: async ({ ids, patch }: { ids: string[]; patch: Partial<MomentRow> }) => {
+    mutationFn: async ({ ids, patch }: { ids: string[]; patch: MomentPatch }) => {
       const { error } = await supabase.from("moments").update(patch).in("id", ids);
       if (error) throw error;
     },
     onSuccess: refresh,
     onError: (error: Error) => toast.error(error.message),
   });
+
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
