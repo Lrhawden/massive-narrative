@@ -17,6 +17,15 @@ import {
 
 import { useEventFactions, useEventPlayers } from "./hooks";
 import { useMediaUrls } from "./media";
+type MomentPatch = {
+  caption?: string | null;
+  tag?: MomentTag | null;
+  faction_id?: string | null;
+  player_id?: string | null;
+  pinned?: boolean;
+  hidden?: boolean;
+};
+
 import {
   groupMomentsByTurn,
   momentTagLabels,
