@@ -240,10 +240,14 @@ function DisplayScreen() {
   if (feed.data) lastGood.current = feed.data;
   const data = feed.data ?? lastGood.current;
 
-  const timeline = useMemo(
-    () => stabiliseLinks((data?.timeline ?? []).filter(isRenderable)),
-    [data],
-  );
+  // A pinned photograph comes round twice in a loop, so the shots worth seeing
+  // land in front of more people.
+  const timeline = useMemo(() => {
+    const items = stabiliseLinks((data?.timeline ?? []).filter(isRenderable));
+    const pinned = items.filter((item) => item.kind === "moment" && item.pinned);
+    return pinned.length > 0 ? [...items, ...pinned] : items;
+  }, [data]);
+
   const reveal = data?.reveal ?? null;
 
   const [index, setIndex] = useState(0);
