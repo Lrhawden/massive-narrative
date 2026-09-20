@@ -162,6 +162,13 @@
       "when": 1789714995888,
       "tag": "0022_fix_rules_import_visibility_default",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1789890407640,
+      "tag": "0023_moments_photo_capture",
+      "breakpoints": true
     }
   ]
 }
