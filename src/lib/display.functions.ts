@@ -19,8 +19,10 @@ export type DisplaySender = {
 };
 
 export type DisplayItem = {
-  kind: "dispatch" | "score" | "effect" | "match";
+  kind: "dispatch" | "score" | "effect" | "match" | "moment";
   id: string;
+  pinned?: boolean;
+
   title?: string | null;
   body?: string | null;
   turn?: number | null;
