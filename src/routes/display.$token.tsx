@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   getDisplayFeed,
   type DisplayItem,
+  type DisplayOutcome,
   type DisplayTracker,
   type RevealItem,
 } from "@/lib/display.functions";
