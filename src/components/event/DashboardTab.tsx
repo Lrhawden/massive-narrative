@@ -16,6 +16,8 @@ import { DisplayPanel } from "./DisplayPanel";
 import { ScoringCapsPanel } from "./ScoringCapsPanel";
 import { useEventFactions } from "./hooks";
 import { CollapsiblePanel } from "./CollapsiblePanel";
+import { RestartEvent } from "./RestartEvent";
+
 
 export function DashboardTab({
   eventId,
@@ -240,6 +242,9 @@ export function DashboardTab({
       </CollapsiblePanel>
 
       <DispatchesPanel eventId={eventId} currentTurn={currentTurn} />
+
+      <RestartEvent eventId={eventId} />
+
 
     </div>
   );
