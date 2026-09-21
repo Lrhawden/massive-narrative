@@ -1772,6 +1772,10 @@ export type Database = {
         Args: { _state: string; _tracker_id: string }
         Returns: number
       }
+      restart_event: {
+        Args: { _name: string; _source_id: string }
+        Returns: string
+      }
       reveal_sealed: { Args: { _event_id: string }; Returns: Json }
       reveal_tracker_items: { Args: { _tracker_id: string }; Returns: number }
       score_headroom: {

@@ -176,6 +176,13 @@
       "when": 1790002587357,
       "tag": "0024_victory_conditions_and_outcomes",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1790003277824,
+      "tag": "0025_restart_event",
+      "breakpoints": true
     }
   ]
 }
