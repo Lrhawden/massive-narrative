@@ -6,6 +6,8 @@ import QRCode from "qrcode";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,7 +33,7 @@ export function DisplayPanel({ eventId, status }: { eventId: string; status: str
     queryFn: async () => {
       const { data, error } = await supabase
         .from("events")
-        .select("display_enabled, display_token")
+        .select("display_enabled, display_token, display_show_factions")
         .eq("id", eventId)
         .single();
       if (error) throw error;
@@ -54,6 +56,7 @@ export function DisplayPanel({ eventId, status }: { eventId: string; status: str
 
   const token = display.data?.display_token ?? null;
   const enabled = display.data?.display_enabled ?? false;
+  const showFactions = display.data?.display_show_factions ?? true;
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const url = token ? `${origin}/display/${token}` : "";
   const galleryUrl = token ? `${origin}/gallery/${token}` : "";
@@ -106,6 +109,21 @@ export function DisplayPanel({ eventId, status }: { eventId: string; status: str
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const updateFactionDisplay = useMutation({
+    mutationFn: async (checked: boolean) => {
+      const { error } = await supabase
+        .from("events")
+        .update({ display_show_factions: checked })
+        .eq("id", eventId);
+      if (error) throw error;
+    },
+    onSuccess: (_data, checked) => {
+      toast.success(checked ? "Both sides will show on the screen." : "Only public dispatches will show.");
+      queryClient.invalidateQueries({ queryKey: ["display-config", eventId] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
   return (
     <CollapsiblePanel title="Hall screen">
       <p className="text-base text-muted-foreground">
@@ -135,6 +153,23 @@ export function DisplayPanel({ eventId, status }: { eventId: string; status: str
             <RefreshCw className="mr-2 size-5" aria-hidden /> New link
           </Button>
         )}
+      </div>
+
+      <div className="mt-5 flex items-center justify-between gap-4 rounded-lg border border-border bg-muted/30 p-4">
+        <div className="min-w-0">
+          <Label htmlFor="display-show-factions" className="text-base text-foreground">
+            Show both sides' dispatches
+          </Label>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Faction messages appear together on the hall screen, while staff-only notes stay hidden.
+          </p>
+        </div>
+        <Switch
+          id="display-show-factions"
+          checked={showFactions}
+          disabled={updateFactionDisplay.isPending || display.isPending}
+          onCheckedChange={(checked) => updateFactionDisplay.mutate(checked)}
+        />
       </div>
 
       {enabled && token && (

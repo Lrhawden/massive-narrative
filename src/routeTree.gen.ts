@@ -16,6 +16,7 @@ import { Route as PlayRouteImport } from './routes/play'
 import { Route as DisplayTokenRouteImport } from './routes/display.$token'
 import { Route as GalleryTokenRouteImport } from './routes/gallery.$token'
 import { Route as AuthenticatedEventsIndexRouteImport } from './routes/_authenticated/events.index'
+import { Route as ApiPublicDisplayFeedRouteImport } from './routes/api/public/display-feed'
 import { Route as AuthenticatedEventsEventIdIndexRouteImport } from './routes/_authenticated/events.$eventId.index'
 import { Route as AuthenticatedEventsEventIdPrintRouteImport } from './routes/_authenticated/events.$eventId.print'
 
@@ -54,6 +55,11 @@ const AuthenticatedEventsIndexRoute =
     path: '/events/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicDisplayFeedRoute = ApiPublicDisplayFeedRouteImport.update({
+  id: '/api/public/display-feed',
+  path: '/api/public/display-feed',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedEventsEventIdIndexRoute =
   AuthenticatedEventsEventIdIndexRouteImport.update({
     id: '/events/$eventId/',
@@ -73,6 +79,7 @@ export interface FileRoutesByFullPath {
   '/play': typeof PlayRoute
   '/display/$token': typeof DisplayTokenRoute
   '/gallery/$token': typeof GalleryTokenRoute
+  '/api/public/display-feed': typeof ApiPublicDisplayFeedRoute
   '/events/': typeof AuthenticatedEventsIndexRoute
   '/events/$eventId/print': typeof AuthenticatedEventsEventIdPrintRoute
   '/events/$eventId/': typeof AuthenticatedEventsEventIdIndexRoute
@@ -83,6 +90,7 @@ export interface FileRoutesByTo {
   '/play': typeof PlayRoute
   '/display/$token': typeof DisplayTokenRoute
   '/gallery/$token': typeof GalleryTokenRoute
+  '/api/public/display-feed': typeof ApiPublicDisplayFeedRoute
   '/events': typeof AuthenticatedEventsIndexRoute
   '/events/$eventId/print': typeof AuthenticatedEventsEventIdPrintRoute
   '/events/$eventId': typeof AuthenticatedEventsEventIdIndexRoute
@@ -95,6 +103,7 @@ export interface FileRoutesById {
   '/play': typeof PlayRoute
   '/display/$token': typeof DisplayTokenRoute
   '/gallery/$token': typeof GalleryTokenRoute
+  '/api/public/display-feed': typeof ApiPublicDisplayFeedRoute
   '/_authenticated/events/': typeof AuthenticatedEventsIndexRoute
   '/_authenticated/events/$eventId/print': typeof AuthenticatedEventsEventIdPrintRoute
   '/_authenticated/events/$eventId/': typeof AuthenticatedEventsEventIdIndexRoute
@@ -107,6 +116,7 @@ export interface FileRouteTypes {
     | '/play'
     | '/display/$token'
     | '/gallery/$token'
+    | '/api/public/display-feed'
     | '/events/'
     | '/events/$eventId/print'
     | '/events/$eventId/'
@@ -117,6 +127,7 @@ export interface FileRouteTypes {
     | '/play'
     | '/display/$token'
     | '/gallery/$token'
+    | '/api/public/display-feed'
     | '/events'
     | '/events/$eventId/print'
     | '/events/$eventId'
@@ -128,6 +139,7 @@ export interface FileRouteTypes {
     | '/play'
     | '/display/$token'
     | '/gallery/$token'
+    | '/api/public/display-feed'
     | '/_authenticated/events/'
     | '/_authenticated/events/$eventId/print'
     | '/_authenticated/events/$eventId/'
@@ -140,6 +152,7 @@ export interface RootRouteChildren {
   PlayRoute: typeof PlayRoute
   DisplayTokenRoute: typeof DisplayTokenRoute
   GalleryTokenRoute: typeof GalleryTokenRoute
+  ApiPublicDisplayFeedRoute: typeof ApiPublicDisplayFeedRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -193,6 +206,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEventsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/display-feed': {
+      id: '/api/public/display-feed'
+      path: '/api/public/display-feed'
+      fullPath: '/api/public/display-feed'
+      preLoaderRoute: typeof ApiPublicDisplayFeedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/events/$eventId/': {
       id: '/_authenticated/events/$eventId/'
       path: '/events/$eventId'
@@ -232,6 +252,7 @@ const rootRouteChildren: RootRouteChildren = {
   PlayRoute: PlayRoute,
   DisplayTokenRoute: DisplayTokenRoute,
   GalleryTokenRoute: GalleryTokenRoute,
+  ApiPublicDisplayFeedRoute: ApiPublicDisplayFeedRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

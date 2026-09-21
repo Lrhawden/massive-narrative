@@ -1,8 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 
-import { getGalleryFeed } from "@/lib/gallery.functions";
+import type { DisplayFeed } from "@/lib/display-feed.types";
+
+async function fetchDisplayFeed(token: string): Promise<DisplayFeed> {
+  const response = await fetch("/api/public/display-feed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Gallery unavailable");
+  return (await response.json()) as DisplayFeed;
+}
 
 export const Route = createFileRoute("/gallery/$token")({
   ssr: false,
@@ -28,11 +39,10 @@ export const Route = createFileRoute("/gallery/$token")({
 
 function GalleryScreen() {
   const { token } = Route.useParams();
-  const fetchFeed = useServerFn(getGalleryFeed);
 
   const feed = useQuery({
     queryKey: ["gallery", token],
-    queryFn: () => fetchFeed({ data: { token } }),
+    queryFn: () => fetchDisplayFeed(token),
     refetchInterval: 5 * 60 * 1000,
   });
 
@@ -45,13 +55,14 @@ function GalleryScreen() {
     return <p className="p-8 text-lg text-muted-foreground">This gallery link isn't active.</p>;
   }
 
-  const turns = [...new Set(data.moments.map((moment) => moment.turn))].sort((a, b) => b - a);
+  const moments = data.timeline.filter((item) => item.kind === "moment" && item.hero?.url);
+  const turns = [...new Set(moments.map((moment) => moment.turn ?? 0))].sort((a, b) => b - a);
 
   return (
     <main className="mx-auto w-full max-w-4xl px-4 py-8">
       <h1 className="text-gothic text-4xl tracking-wide text-foreground">{data.event.name}</h1>
       <p className="mt-2 text-lg text-muted-foreground">
-        {data.total} {data.total === 1 ? "photo" : "photos"} · turn {data.event.current_turn}
+        {moments.length} {moments.length === 1 ? "photo" : "photos"} · turn {data.event.current_turn}
       </p>
 
       <ul className="mt-4 flex flex-wrap gap-4">
@@ -69,33 +80,33 @@ function GalleryScreen() {
             Turn {turn}
           </h2>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            {data.moments
-              .filter((moment) => moment.turn === turn)
+            {moments
+              .filter((moment) => (moment.turn ?? 0) === turn)
               .map((moment) => (
                 <figure
                   key={moment.id}
                   className="overflow-hidden rounded-lg border border-border bg-card"
                 >
-                  {moment.media.url ? (
+                  {moment.hero?.url ? (
                     <img
-                      src={moment.media.url}
-                      alt={moment.caption ?? moment.media.alt_text ?? "Campaign photo"}
+                      src={moment.hero.url}
+                      alt={moment.body ?? moment.hero.alt_text ?? "Campaign photo"}
                       loading="lazy"
                       className="w-full"
                     />
                   ) : (
                     <div className="flex h-40 items-center justify-center text-base text-muted-foreground">
-                      {moment.caption ?? "Photo unavailable"}
+                      {moment.body ?? "Photo unavailable"}
                     </div>
                   )}
-                  {(moment.caption || moment.tag) && (
+                  {(moment.body || moment.category) && (
                     <figcaption className="dispatch border-t border-border px-3 py-2 text-base text-muted-foreground">
-                      {moment.tag && (
+                      {moment.category && (
                         <span className="text-gothic mr-2 text-sm tracking-widest text-accent capitalize">
-                          {moment.tag}
+                          {moment.category}
                         </span>
                       )}
-                      {moment.caption}
+                      {moment.body}
                     </figcaption>
                   )}
                 </figure>
