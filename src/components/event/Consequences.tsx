@@ -328,19 +328,18 @@ export function ScoreComposer({
     mutationFn: async () => {
       if (!factionId) throw new Error("Choose a faction for the points.");
       const asked = Number(points) || 0;
-      const { data, error } = await supabase.rpc("apply_score_caps", {
+      const { data, error } = await supabase.rpc("staff_award_points", {
         _event_id: eventId,
         _player_id: playerId || (null as unknown as string),
         _faction_id: factionId,
         _points: asked,
-        _turn: currentTurn,
         _reason: reason.trim() || (null as unknown as string),
         _visibility: visibility,
-        _sealed: false,
         _bypass: bypass,
         _release: !banked,
         _source_match_id: matchId ?? (null as unknown as string),
       });
+
       if (error) throw error;
       return { asked, result: data as unknown as { written: number; refused: number } };
     },
