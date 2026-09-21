@@ -241,6 +241,9 @@ export function DashboardTab({
 
       <DispatchesPanel eventId={eventId} currentTurn={currentTurn} />
 
+      <RestartEvent eventId={eventId} />
+
+
     </div>
   );
 }
