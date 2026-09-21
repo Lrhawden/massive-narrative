@@ -42,6 +42,7 @@ const MOMENT_MS = 10000;
 const REVEAL_HOLD_MS = 9000;
 const POLL_MS = 15000;
 const WATCHDOG_MS = 90000;
+const RESULT_HOLD_MS = 20000;
 const RELOAD_AFTER_MS = 6 * 60 * 60 * 1000;
 // Media links are time-limited. Hold on to the same link for 90 minutes so a
 // playing clip is never cut off mid-frame, then take the fresher one before the
@@ -420,9 +421,11 @@ function DisplayScreen() {
             {data.event.name}
           </h1>
           <p className="text-gothic text-4xl text-accent xl:text-5xl">
-            {data.event.status === "complete"
+            {outcome
               ? "Campaign closed"
-              : `Turn ${data.event.current_turn}`}
+              : data.event.final_turn !== null && data.event.final_turn !== undefined
+                ? `Turn ${data.event.current_turn} · FINAL TURN`
+                : `Turn ${data.event.current_turn}`}
           </p>
         </header>
 
