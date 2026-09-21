@@ -28,11 +28,9 @@ import {
 export function OutcomesPanel({
   eventId,
   currentTurn,
-  defaultOpen = true,
 }: {
   eventId: string;
   currentTurn: number;
-  defaultOpen?: boolean;
 }) {
   const queryClient = useQueryClient();
   const conditions = useVictoryConditions(eventId);
