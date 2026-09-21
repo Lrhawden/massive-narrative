@@ -29,6 +29,7 @@ import {
   isArchived,
   isCurrent,
 } from "./postLifecycle";
+import { CollapsiblePanel } from "./CollapsiblePanel";
 
 type Filter = "live" | "queued" | "archived" | "deleted";
 
@@ -195,10 +196,8 @@ export function DispatchesPanel({
   const sentCount = chosen.filter((row: any) => row.status === "sent").length;
 
   return (
-    <section className="panel p-5">
-      <h2 className="text-xl text-foreground">Dispatches</h2>
-
-      <div className="mt-4 flex flex-wrap gap-2">
+    <CollapsiblePanel title="Dispatches">
+      <div className="flex flex-wrap gap-2">
         {filters.map((option) => (
           <Button
             key={option.value}
@@ -469,7 +468,7 @@ export function DispatchesPanel({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </CollapsiblePanel>
   );
 }
 

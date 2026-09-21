@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { CollapsiblePanel } from "./CollapsiblePanel";
 
 type Preview = {
   next_turn: number;
@@ -68,9 +69,8 @@ export function TurnControl({ eventId, currentTurn }: { eventId: string; current
   });
 
   return (
-    <section className="panel p-6">
-      <p className="text-gothic text-sm text-muted-foreground">Current turn</p>
-      <p className="text-gothic mt-1 text-6xl leading-none text-accent">{currentTurn}</p>
+    <CollapsiblePanel title={`Current turn · ${currentTurn}`} className="p-6">
+      <p className="text-gothic text-6xl leading-none text-accent">{currentTurn}</p>
 
       <div className="mt-5 flex flex-col gap-3">
         <Button
@@ -138,7 +138,7 @@ export function TurnControl({ eventId, currentTurn }: { eventId: string; current
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </section>
+    </CollapsiblePanel>
   );
 }
 

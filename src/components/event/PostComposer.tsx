@@ -23,6 +23,7 @@ import { SenderBadge } from "./SenderBadge";
 import { useEventFactions, useEventPlayers } from "./hooks";
 import { uploadMedia, useEventMedia, useEventSenders, type MediaRow } from "./media";
 import { describeSchedule, fromLocalInput } from "./postLifecycle";
+import { CollapsiblePanel } from "./CollapsiblePanel";
 
 
 
@@ -199,10 +200,8 @@ export function PostComposer({
   }
 
   return (
-    <section className="panel p-5">
-      <h2 className="text-xl text-foreground">Dispatch</h2>
-
-      <div className="mt-4 space-y-4">
+    <CollapsiblePanel title="Dispatch">
+      <div className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="post-title" className="text-base">
             Title
@@ -665,6 +664,6 @@ export function PostComposer({
         </Button>
 
       </div>
-    </section>
+    </CollapsiblePanel>
   );
 }

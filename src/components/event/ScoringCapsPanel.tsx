@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { capsColumns, useCapUsage, type CapUsageRow, type EventCaps } from "./caps";
+import { CollapsiblePanel } from "./CollapsiblePanel";
 
 type CapField = {
   key: keyof EventCaps;
@@ -93,9 +94,8 @@ export function ScoringCapsPanel({
   const showEarlyWarning = capped.length > 0 && currentTurn <= 3;
 
   return (
-    <section className="panel p-5" id="scoring-caps">
-      <h2 className="text-xl text-foreground">Scoring caps</h2>
-      <p className="mt-1 text-base text-muted-foreground">
+    <CollapsiblePanel title="Scoring caps" id="scoring-caps">
+      <p className="text-base text-muted-foreground">
         Caps refuse the excess outright. If there is only part of a cap left, that part is still
         awarded. Changes never take points away that are already banked.
       </p>
@@ -178,7 +178,7 @@ export function ScoringCapsPanel({
           <CapUsageItem key={row.id} row={row} eventId={eventId} />
         ))}
       </ul>
-    </section>
+    </CollapsiblePanel>
   );
 }
 
