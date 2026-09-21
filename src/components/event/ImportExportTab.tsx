@@ -28,6 +28,7 @@ const labels: Record<string, string> = {
   matches: "Matches",
   trackers: "Trackers",
   rules_entries: "House rules",
+  victory_conditions: "Victory conditions",
 };
 
 export function ImportExportTab({

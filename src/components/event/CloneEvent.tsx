@@ -27,6 +27,7 @@ const parts = [
   { key: "posts", label: "Dispatches (copied as drafts)" },
   { key: "trackers", label: "Trackers (items reset to their first state)" },
   { key: "rules", label: "House rules" },
+  { key: "victory", label: "Victory conditions" },
 ] as const;
 
 type PartKey = (typeof parts)[number]["key"];
