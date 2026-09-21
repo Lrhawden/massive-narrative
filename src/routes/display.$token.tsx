@@ -397,6 +397,11 @@ function DisplayScreen() {
     return <Curtain text="Establishing link…" />;
   }
 
+  if (outcome && holdingResult) {
+    return <ResultCard outcome={outcome} eventName={data.event.name} />;
+  }
+
+
   const item = timeline.length > 0 ? timeline[index % timeline.length] : undefined;
   const top = data.factions[0]?.total ?? 0;
   const offsets = ["0px", "6px 4px", "4px 8px", "8px 2px"];
