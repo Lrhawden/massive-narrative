@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { TurnControl } from "./TurnControl";
+import { OutcomesPanel } from "./OutcomesPanel";
 import { PostComposer } from "./PostComposer";
 import { DispatchesPanel } from "./DispatchesPanel";
 import { DisplayPanel } from "./DisplayPanel";
@@ -133,6 +134,10 @@ export function DashboardTab({
   return (
     <div className="space-y-6">
       <TurnControl eventId={eventId} currentTurn={currentTurn} />
+
+      <div id="outcomes-panel">
+        <OutcomesPanel eventId={eventId} currentTurn={currentTurn} />
+      </div>
 
       <DisplayPanel eventId={eventId} status={status} />
 
