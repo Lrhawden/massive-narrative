@@ -114,6 +114,24 @@ export function OutcomesPanel({
 
   return (
     <CollapsiblePanel title="Outcomes">
+      {tally.length > 0 && (
+        <ul className="mb-4 space-y-1">
+          {tally.map((row) => (
+            <li key={row.name} className="flex items-baseline justify-between gap-3 text-lg">
+              <span className="text-foreground">{row.name}</span>
+              <span className="text-foreground">
+                {row.total}
+                {row.banked > 0 && (
+                  <span className="ml-2 text-base text-muted-foreground">
+                    incl. {row.banked} banked
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
       {declared ? (
         <div className="space-y-4">
           <p className="text-gothic text-3xl text-accent">{tierNames[declared.tier]}</p>
