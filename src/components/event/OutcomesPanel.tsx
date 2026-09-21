@@ -66,12 +66,18 @@ export function OutcomesPanel({
     },
   });
 
-  const tally = (factions.data ?? []).map((faction) => ({
-    name: faction.name,
-    total: (standings.data ?? [])
-      .filter((row: any) => row.faction_id === faction.id && row.released_on_turn !== null)
-      .reduce((sum: number, row: any) => sum + (row.points ?? 0), 0),
-  }));
+  // Staff-only panel: totals include banked (unreleased) rows so the final
+  // turn and end-of-game secrets are visible before Declare.
+  const tally = (factions.data ?? []).map((faction) => {
+    const rows = (standings.data ?? []).filter((row: any) => row.faction_id === faction.id);
+    const sum = (list: any[]) => list.reduce((acc, row) => acc + (row.points ?? 0), 0);
+    return {
+      name: faction.name,
+      total: sum(rows),
+      banked: sum(rows.filter((row: any) => row.released_on_turn === null)),
+    };
+  });
+
 
   const declare = useMutation({
     mutationFn: async (conditionId: string) => {
