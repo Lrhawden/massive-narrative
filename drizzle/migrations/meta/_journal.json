@@ -169,6 +169,13 @@
       "when": 1789890407640,
       "tag": "0023_moments_photo_capture",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1790002587357,
+      "tag": "0024_victory_conditions_and_outcomes",
+      "breakpoints": true
     }
   ]
 }

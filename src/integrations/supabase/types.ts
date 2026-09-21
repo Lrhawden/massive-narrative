@@ -228,8 +228,12 @@ export type Database = {
           display_token: string | null
           faction_cap: number | null
           faction_cap_enabled: boolean
+          final_turn: number | null
           id: string
           name: string
+          outcome_condition_id: string | null
+          outcome_declared_at: string | null
+          outcome_turn: number | null
           player_cap: number | null
           player_cap_enabled: boolean
           player_share_cap: number | null
@@ -246,8 +250,12 @@ export type Database = {
           display_token?: string | null
           faction_cap?: number | null
           faction_cap_enabled?: boolean
+          final_turn?: number | null
           id?: string
           name: string
+          outcome_condition_id?: string | null
+          outcome_declared_at?: string | null
+          outcome_turn?: number | null
           player_cap?: number | null
           player_cap_enabled?: boolean
           player_share_cap?: number | null
@@ -264,8 +272,12 @@ export type Database = {
           display_token?: string | null
           faction_cap?: number | null
           faction_cap_enabled?: boolean
+          final_turn?: number | null
           id?: string
           name?: string
+          outcome_condition_id?: string | null
+          outcome_declared_at?: string | null
+          outcome_turn?: number | null
           player_cap?: number | null
           player_cap_enabled?: boolean
           player_share_cap?: number | null
@@ -274,7 +286,15 @@ export type Database = {
           player_turn_cap_enabled?: boolean
           status?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "events_outcome_condition_id_fkey"
+            columns: ["outcome_condition_id"]
+            isOneToOne: false
+            referencedRelation: "victory_conditions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       factions: {
         Row: {
@@ -1582,6 +1602,69 @@ export type Database = {
           },
         ]
       }
+      victory_conditions: {
+        Row: {
+          auto_check: Json | null
+          check_from_turn: number | null
+          created_at: string
+          enabled: boolean
+          event_id: string
+          flavour: string | null
+          id: string
+          name: string
+          post_delay_seconds: number
+          post_ids: string[]
+          sort_order: number
+          tier: string
+          winner_faction_id: string | null
+        }
+        Insert: {
+          auto_check?: Json | null
+          check_from_turn?: number | null
+          created_at?: string
+          enabled?: boolean
+          event_id: string
+          flavour?: string | null
+          id?: string
+          name: string
+          post_delay_seconds?: number
+          post_ids?: string[]
+          sort_order?: number
+          tier: string
+          winner_faction_id?: string | null
+        }
+        Update: {
+          auto_check?: Json | null
+          check_from_turn?: number | null
+          created_at?: string
+          enabled?: boolean
+          event_id?: string
+          flavour?: string | null
+          id?: string
+          name?: string
+          post_delay_seconds?: number
+          post_ids?: string[]
+          sort_order?: number
+          tier?: string
+          winner_faction_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "victory_conditions_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "victory_conditions_winner_faction_id_fkey"
+            columns: ["winner_faction_id"]
+            isOneToOne: false
+            referencedRelation: "factions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1625,6 +1708,11 @@ export type Database = {
         Args: { _request_id: string; _value?: string }
         Returns: Json
       }
+      call_final_turn: {
+        Args: { _event_id: string; _post_id?: string }
+        Returns: Json
+      }
+      cancel_final_turn: { Args: { _event_id: string }; Returns: Json }
       claim_objective: {
         Args: { _notes?: string; _objective_id: string }
         Returns: string
@@ -1635,6 +1723,10 @@ export type Database = {
       }
       configure_display: {
         Args: { _enabled: boolean; _event_id: string; _regenerate?: boolean }
+        Returns: Json
+      }
+      declare_outcome: {
+        Args: { _condition_id: string; _event_id: string }
         Returns: Json
       }
       delete_event: { Args: { _event_id: string }; Returns: Json }
@@ -1675,6 +1767,7 @@ export type Database = {
         }
         Returns: string
       }
+      rescind_outcome: { Args: { _event_id: string }; Returns: Json }
       reset_tracker_items: {
         Args: { _state: string; _tracker_id: string }
         Returns: number

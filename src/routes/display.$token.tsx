@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import {
   getDisplayFeed,
   type DisplayItem,
+  type DisplayOutcome,
   type DisplayTracker,
   type RevealItem,
 } from "@/lib/display.functions";
@@ -42,6 +43,7 @@ const MOMENT_MS = 10000;
 const REVEAL_HOLD_MS = 9000;
 const POLL_MS = 15000;
 const WATCHDOG_MS = 90000;
+const RESULT_HOLD_MS = 20000;
 const RELOAD_AFTER_MS = 6 * 60 * 60 * 1000;
 // Media links are time-limited. Hold on to the same link for 90 minutes so a
 // playing clip is never cut off mid-frame, then take the fresher one before the
@@ -250,6 +252,24 @@ function DisplayScreen() {
 
   const reveal = data?.reveal ?? null;
 
+  // A declared result takes the whole screen for twenty seconds, then the loop
+  // carries on so the dispatches it fired come round.
+  const outcome = data?.event.outcome ?? null;
+  const resultStart = useRef<{ id: string; at: number } | null>(null);
+  if (!outcome) resultStart.current = null;
+  else if (resultStart.current?.id !== outcome.id) {
+    resultStart.current = { id: outcome.id, at: Date.now() };
+  }
+  const [resultTick, setResultTick] = useState(0);
+  useEffect(() => {
+    if (!outcome) return;
+    const timer = setTimeout(() => setResultTick((n) => n + 1), RESULT_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [outcome?.id]);
+  const holdingResult =
+    Boolean(outcome && resultStart.current && Date.now() - resultStart.current.at < RESULT_HOLD_MS) ||
+    resultTick < 0;
+
   const [index, setIndex] = useState(0);
   const [live, setLive] = useState(false);
   const [revealIndex, setRevealIndex] = useState<number | null>(null);
@@ -379,6 +399,11 @@ function DisplayScreen() {
     return <Curtain text="Establishing link…" />;
   }
 
+  if (outcome && holdingResult) {
+    return <ResultCard outcome={outcome} eventName={data.event.name} />;
+  }
+
+
   const item = timeline.length > 0 ? timeline[index % timeline.length] : undefined;
   const top = data.factions[0]?.total ?? 0;
   const offsets = ["0px", "6px 4px", "4px 8px", "8px 2px"];
@@ -397,9 +422,11 @@ function DisplayScreen() {
             {data.event.name}
           </h1>
           <p className="text-gothic text-4xl text-accent xl:text-5xl">
-            {data.event.status === "complete"
+            {outcome
               ? "Campaign closed"
-              : `Turn ${data.event.current_turn}`}
+              : data.event.final_turn !== null && data.event.final_turn !== undefined
+                ? `Turn ${data.event.current_turn} · FINAL TURN`
+                : `Turn ${data.event.current_turn}`}
           </p>
         </header>
 
@@ -1000,6 +1027,33 @@ function RevealStage({ item, reduceMotion }: { item: RevealItem; reduceMotion: b
         {item.player ?? "Unknown agent"} · {item.faction ?? "—"}
       </p>
       <p className="text-gothic mt-2 text-8xl text-accent">+{item.points}</p>
+    </div>
+  );
+}
+
+const resultTierLabels: Record<string, string> = {
+  major: "MAJOR VICTORY",
+  minor: "MINOR VICTORY",
+  draw: "DRAW",
+};
+
+function ResultCard({ outcome, eventName }: { outcome: DisplayOutcome; eventName: string }) {
+  return (
+    <div
+      className="flex h-screen w-screen cursor-none flex-col items-center justify-center overflow-hidden px-16 text-center"
+      style={{ backgroundColor: outcome.faction_colour ?? "var(--color-background)" }}
+    >
+      <p className="text-gothic text-3xl tracking-widest text-foreground/70">{eventName}</p>
+      <p className="text-gothic mt-6 text-7xl tracking-widest text-foreground xl:text-8xl">
+        {resultTierLabels[outcome.tier] ?? outcome.tier}
+      </p>
+      {outcome.faction && (
+        <p className="text-gothic mt-6 text-6xl text-foreground xl:text-7xl">{outcome.faction}</p>
+      )}
+      <p className="mt-8 text-4xl text-foreground">{outcome.name}</p>
+      {outcome.flavour && (
+        <p className="mt-4 max-w-5xl text-3xl text-foreground/80">{outcome.flavour}</p>
+      )}
     </div>
   );
 }

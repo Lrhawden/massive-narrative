@@ -81,8 +81,26 @@ export type DisplayTracker = {
   }[];
 };
 
+export type DisplayOutcome = {
+  id: string;
+  name: string;
+  tier: "major" | "minor" | "draw";
+  flavour: string | null;
+  faction: string | null;
+  faction_colour: string | null;
+  turn: number | null;
+  declared_at: string | null;
+};
+
 export type DisplayFeed = {
-  event: { id: string; name: string; current_turn: number; status: string };
+  event: {
+    id: string;
+    name: string;
+    current_turn: number;
+    status: string;
+    final_turn?: number | null;
+    outcome?: DisplayOutcome | null;
+  };
   factions: { id: string; name: string; colour: string; total: number }[];
   timeline: DisplayItem[];
   active_effects: { id: string; title: string; body: string | null; category: string }[];
