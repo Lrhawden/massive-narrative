@@ -107,7 +107,7 @@ export function OutcomesPanel({
   const enabled = (conditions.data ?? []).filter((row) => row.enabled);
 
   return (
-    <CollapsiblePanel title="Outcomes" defaultOpen={defaultOpen}>
+    <CollapsiblePanel title="Outcomes">
       {declared ? (
         <div className="space-y-4">
           <p className="text-gothic text-3xl text-accent">{tierNames[declared.tier]}</p>
