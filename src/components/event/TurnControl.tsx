@@ -68,32 +68,104 @@ export function TurnControl({ eventId, currentTurn }: { eventId: string; current
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const finalTurnCalled = conclusion.data?.final_turn !== null && conclusion.data?.final_turn !== undefined;
+  const concluded = Boolean(conclusion.data?.outcome_condition_id);
+
   return (
     <CollapsiblePanel title={`Current turn · ${currentTurn}`} className="p-6">
       <p className="text-gothic text-6xl leading-none text-accent">{currentTurn}</p>
 
+      {finalTurnCalled && !concluded && (
+        <p className="text-gothic mt-3 rounded-md bg-primary px-3 py-2 text-center text-xl tracking-widest text-primary-foreground">
+          FINAL TURN
+        </p>
+      )}
+      {concluded && (
+        <p className="text-gothic mt-3 text-xl text-accent">This game has concluded.</p>
+      )}
+
       <div className="mt-5 flex flex-col gap-3">
-        <Button
-          className="h-16 w-full text-xl"
-          disabled={openPreview.isPending || advance.isPending}
-          onClick={() => openPreview.mutate()}
-        >
-          {advance.isPending ? (
-            <Loader2 className="mr-2 size-6 animate-spin" aria-hidden />
-          ) : (
-            <ChevronsRight className="mr-2 size-6" aria-hidden />
-          )}
-          {advance.isPending ? "Advancing…" : "Advance Turn"}
-        </Button>
+        {concluded ? null : finalTurnCalled ? (
+          <>
+            <Button
+              className="h-16 w-full text-xl"
+              onClick={() => {
+                document
+                  .getElementById("outcomes-panel")
+                  ?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }}
+            >
+              <Crown className="mr-2 size-6" aria-hidden /> Declare Outcome
+            </Button>
+            <Button
+              variant="outline"
+              className="h-14 w-full text-lg"
+              disabled={cancelFinal.isPending}
+              onClick={() => cancelFinal.mutate()}
+            >
+              {cancelFinal.isPending && (
+                <Loader2 className="mr-2 size-5 animate-spin" aria-hidden />
+              )}
+              Cancel final turn
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              className="h-16 w-full text-xl"
+              disabled={openPreview.isPending || advance.isPending}
+              onClick={() => openPreview.mutate()}
+            >
+              {advance.isPending ? (
+                <Loader2 className="mr-2 size-6 animate-spin" aria-hidden />
+              ) : (
+                <ChevronsRight className="mr-2 size-6" aria-hidden />
+              )}
+              {advance.isPending ? "Advancing…" : "Advance Turn"}
+            </Button>
+            <Button
+              variant="outline"
+              className="h-14 w-full text-lg"
+              onClick={() => setConfirmFinal(true)}
+            >
+              <Flag className="mr-2 size-5" aria-hidden /> Call final turn
+            </Button>
+          </>
+        )}
         <Button
           variant="outline"
           className="h-14 w-full text-lg"
-          disabled={undo.isPending || advance.isPending || currentTurn === 0}
+          disabled={undo.isPending || advance.isPending || currentTurn === 0 || concluded}
           onClick={() => undo.mutate()}
         >
           <Undo2 className="mr-2 size-5" aria-hidden /> Undo last turn
         </Button>
       </div>
+
+      <Dialog open={confirmFinal} onOpenChange={setConfirmFinal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-2xl">Call turn {currentTurn} the final turn?</DialogTitle>
+            <DialogDescription className="text-base">
+              Both sides play this turn in full. Advance Turn is then replaced by Declare Outcome.
+              You can cancel this again at any point before you declare.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-3">
+            <Button variant="outline" className="h-13 text-lg" onClick={() => setConfirmFinal(false)}>
+              Cancel
+            </Button>
+            <Button
+              className="h-13 text-lg"
+              disabled={callFinal.isPending}
+              onClick={() => callFinal.mutate()}
+            >
+              {callFinal.isPending && <Loader2 className="mr-2 size-5 animate-spin" aria-hidden />}
+              Call final turn
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={Boolean(preview)} onOpenChange={(open) => !open && setPreview(null)}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">
