@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronsRight, Loader2, Undo2 } from "lucide-react";
+import { ChevronsRight, Crown, Flag, Loader2, Undo2 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { CollapsiblePanel } from "./CollapsiblePanel";
+import { useEventConclusion } from "./victory";
 
 type Preview = {
   next_turn: number;
@@ -27,10 +28,37 @@ type Preview = {
 export function TurnControl({ eventId, currentTurn }: { eventId: string; currentTurn: number }) {
   const queryClient = useQueryClient();
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [confirmFinal, setConfirmFinal] = useState(false);
+  const conclusion = useEventConclusion(eventId);
 
   function refreshAll() {
     queryClient.invalidateQueries();
   }
+
+  const callFinal = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc("call_final_turn", { _event_id: eventId });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setConfirmFinal(false);
+      toast.success("Final turn called.");
+      refreshAll();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const cancelFinal = useMutation({
+    mutationFn: async () => {
+      const { error } = await supabase.rpc("cancel_final_turn", { _event_id: eventId });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      toast.success("Final turn cancelled — the campaign runs on.");
+      refreshAll();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
 
   const openPreview = useMutation({
     mutationFn: async () => {
