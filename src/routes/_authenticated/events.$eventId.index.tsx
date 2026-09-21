@@ -265,6 +265,9 @@ function EventDetail() {
         <TabsContent value="rules" className="mt-6">
           <RulesTab eventId={eventId} />
         </TabsContent>
+        <TabsContent value="victory" className="mt-6">
+          <VictoryTab eventId={eventId} />
+        </TabsContent>
         <TabsContent value="scores" className="mt-6">
           <ScoresTab eventId={eventId} currentTurn={currentTurn} />
         </TabsContent>
