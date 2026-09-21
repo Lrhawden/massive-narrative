@@ -1030,3 +1030,30 @@ function RevealStage({ item, reduceMotion }: { item: RevealItem; reduceMotion: b
     </div>
   );
 }
+
+const resultTierLabels: Record<string, string> = {
+  major: "MAJOR VICTORY",
+  minor: "MINOR VICTORY",
+  draw: "DRAW",
+};
+
+function ResultCard({ outcome, eventName }: { outcome: DisplayOutcome; eventName: string }) {
+  return (
+    <div
+      className="flex h-screen w-screen cursor-none flex-col items-center justify-center overflow-hidden px-16 text-center"
+      style={{ backgroundColor: outcome.faction_colour ?? "var(--color-background)" }}
+    >
+      <p className="text-gothic text-3xl tracking-widest text-foreground/70">{eventName}</p>
+      <p className="text-gothic mt-6 text-7xl tracking-widest text-foreground xl:text-8xl">
+        {resultTierLabels[outcome.tier] ?? outcome.tier}
+      </p>
+      {outcome.faction && (
+        <p className="text-gothic mt-6 text-6xl text-foreground xl:text-7xl">{outcome.faction}</p>
+      )}
+      <p className="mt-8 text-4xl text-foreground">{outcome.name}</p>
+      {outcome.flavour && (
+        <p className="mt-4 max-w-5xl text-3xl text-foreground/80">{outcome.flavour}</p>
+      )}
+    </div>
+  );
+}
