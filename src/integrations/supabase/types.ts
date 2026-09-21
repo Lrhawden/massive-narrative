@@ -240,6 +240,7 @@ export type Database = {
           player_share_cap_enabled: boolean
           player_turn_cap: number | null
           player_turn_cap_enabled: boolean
+          released_on_declare: string[] | null
           status: string
         }
         Insert: {
@@ -262,6 +263,7 @@ export type Database = {
           player_share_cap_enabled?: boolean
           player_turn_cap?: number | null
           player_turn_cap_enabled?: boolean
+          released_on_declare?: string[] | null
           status?: string
         }
         Update: {
@@ -284,6 +286,7 @@ export type Database = {
           player_share_cap_enabled?: boolean
           player_turn_cap?: number | null
           player_turn_cap_enabled?: boolean
+          released_on_declare?: string[] | null
           status?: string
         }
         Relationships: [
@@ -1815,6 +1818,20 @@ export type Database = {
           _item_id: string
           _reason?: string
           _state: string
+        }
+        Returns: Json
+      }
+      staff_award_points: {
+        Args: {
+          _bypass?: boolean
+          _event_id: string
+          _faction_id: string
+          _player_id: string
+          _points: number
+          _reason: string
+          _release?: boolean
+          _source_match_id?: string
+          _visibility: string
         }
         Returns: Json
       }
