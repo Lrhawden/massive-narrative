@@ -1,15 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import {
-  getDisplayFeed,
-  type DisplayItem,
-  type DisplayOutcome,
-  type DisplayTracker,
-  type RevealItem,
-} from "@/lib/display.functions";
+import type { DisplayFeed, DisplayItem, DisplayOutcome, DisplayTracker, RevealItem } from "@/lib/display-feed.types";
 
 export const Route = createFileRoute("/display/$token")({
   ssr: false,
@@ -51,11 +44,23 @@ const RELOAD_AFTER_MS = 6 * 60 * 60 * 1000;
 const MEDIA_LINK_TTL_MS = 90 * 60 * 1000;
 const mediaLinks = new Map<string, { url: string; at: number }>();
 
+async function fetchDisplayFeed(token: string): Promise<DisplayFeed> {
+  const response = await fetch("/api/public/display-feed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token }),
+  });
+
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Display feed unavailable");
+  return (await response.json()) as DisplayFeed;
+}
+
 /** Keeps each item's media link steady between polls so playback isn't restarted. */
 function stabiliseLinks(timeline: DisplayItem[]) {
   const now = Date.now();
   for (const item of timeline) {
-    const all = [item.hero, item.sender?.avatar, ...(item.media ?? [])];
+    const all = mediaEntriesFor(item);
     for (const entry of all) {
       if (!entry?.id || !entry.url) continue;
       const held = mediaLinks.get(entry.id);
@@ -67,6 +72,16 @@ function stabiliseLinks(timeline: DisplayItem[]) {
     }
   }
   return timeline;
+}
+
+function mediaEntriesFor(item: DisplayItem): NonNullable<DisplayItem["hero"]>[] {
+  const media = [item.hero, item.sender?.avatar, ...(item.media ?? [])].filter(
+    (entry): entry is NonNullable<DisplayItem["hero"]> => Boolean(entry),
+  );
+  for (const column of item.columns ?? []) {
+    if (column.item) media.push(...mediaEntriesFor(column.item));
+  }
+  return media;
 }
 
 /**
@@ -224,12 +239,11 @@ function Curtain({
 
 function DisplayScreen() {
   const { token } = Route.useParams();
-  const fetchFeed = useServerFn(getDisplayFeed);
   const [activeToken, setActiveToken] = useState(token);
 
   const feed = useQuery({
     queryKey: ["display", activeToken],
-    queryFn: () => fetchFeed({ data: { token: activeToken } }),
+    queryFn: () => fetchDisplayFeed(activeToken),
     refetchInterval: POLL_MS,
     refetchIntervalInBackground: true,
     // Keep trying for ever, backing off, and keep the last good frame on screen.
@@ -246,8 +260,9 @@ function DisplayScreen() {
   // land in front of more people.
   const timeline = useMemo(() => {
     const items = stabiliseLinks((data?.timeline ?? []).filter(isRenderable));
-    const pinned = items.filter((item) => item.kind === "moment" && item.pinned);
-    return pinned.length > 0 ? [...items, ...pinned] : items;
+    const grouped = groupFactionDispatches(items, data?.factions ?? []);
+    const pinned = grouped.filter((item) => item.kind === "moment" && item.pinned);
+    return pinned.length > 0 ? [...grouped, ...pinned] : grouped;
   }, [data]);
 
   const reveal = data?.reveal ?? null;
@@ -528,11 +543,93 @@ function stillMediaFor(item: DisplayItem, chosen: DisplayItem["hero"] | null) {
 /** Items with nothing to show are skipped rather than held on a blank stage. */
 function isRenderable(item: DisplayItem) {
   if (item.kind === "dispatch") return Boolean(item.title || item.body || stageMediaFor(item));
+  if (item.kind === "dispatch_split") return (item.columns ?? []).some((column) => column.item);
   if (item.kind === "score") return typeof item.points === "number";
   if (item.kind === "effect") return Boolean(item.title);
   if (item.kind === "match") return Boolean(item.title);
   if (item.kind === "moment") return Boolean(item.hero?.url);
   return false;
+}
+
+function isFactionDispatch(item: DisplayItem) {
+  return item.kind === "dispatch" && item.target_type === "faction" && Boolean(item.target_faction_id);
+}
+
+function groupFactionDispatches(
+  items: DisplayItem[],
+  factions: { id: string; name: string; colour: string; sort_order?: number }[],
+) {
+  const groups = new Map<string, { first: number; items: DisplayItem[] }>();
+
+  items.forEach((item, index) => {
+    if (!isFactionDispatch(item)) return;
+    const key = item.turn == null ? `dispatch-${item.id}` : `turn-${item.turn}`;
+    const group = groups.get(key);
+    if (group) group.items.push(item);
+    else groups.set(key, { first: index, items: [item] });
+  });
+
+  if (groups.size === 0) return items;
+
+  const output: DisplayItem[] = [];
+  items.forEach((item, index) => {
+    if (!isFactionDispatch(item)) {
+      output.push(item);
+      return;
+    }
+
+    const key = item.turn == null ? `dispatch-${item.id}` : `turn-${item.turn}`;
+    const group = groups.get(key);
+    if (!group || group.first !== index) return;
+
+    const presentFactions = group.items
+      .filter((entry) => entry.target_faction_id)
+      .map((entry, fallbackOrder) => ({
+        id: entry.target_faction_id ?? entry.id,
+        name: entry.faction ?? "Faction",
+        colour: entry.faction_colour ?? "var(--accent)",
+        sort_order: entry.faction_sort_order ?? fallbackOrder,
+      }));
+    const orderedFactions = (factions.length > 0 ? [...factions] : presentFactions).sort(
+      (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name),
+    );
+
+    output.push({
+      kind: "dispatch_split",
+      id: `split-${key}-${group.items.map((entry) => entry.id).join("-")}`,
+      turn: group.items[0]?.turn ?? null,
+      sent_at: group.items[0]?.sent_at ?? null,
+      columns: orderedFactions.map((faction, fallbackOrder) => ({
+        target_faction_id: faction.id,
+        faction: faction.name,
+        faction_colour: faction.colour,
+        faction_sort_order: faction.sort_order ?? fallbackOrder,
+        item: mergeFactionEntries(
+          group.items.filter((entry) => entry.target_faction_id === faction.id),
+        ),
+      })),
+    });
+  });
+
+  return output;
+}
+
+function mergeFactionEntries(entries: DisplayItem[]) {
+  if (entries.length === 0) return null;
+  if (entries.length === 1) return entries[0] ?? null;
+  const first = entries[0];
+  if (!first) return null;
+  return {
+    ...first,
+    id: entries.map((entry) => entry.id).join(":"),
+    title: entries.map((entry) => entry.title).filter(Boolean).join(" / "),
+    body: entries
+      .map((entry) => [entry.title, entry.body].filter(Boolean).join("\n"))
+      .filter(Boolean)
+      .join("\n\n"),
+    hero: entries.find((entry) => stageMediaFor(entry))?.hero ?? first.hero ?? null,
+    media: entries.flatMap((entry) => entry.media ?? []),
+  } satisfies DisplayItem;
 }
 
 
@@ -551,6 +648,12 @@ function Stage({
   reduceMotion: boolean;
   onDone: () => void;
 }) {
+  if (item.kind === "dispatch_split") {
+    return (
+      <SplitStage item={item} index={index} live={live} reduceMotion={reduceMotion} onDone={onDone} />
+    );
+  }
+
   const body = bodyTextFor(item);
   const hero = stageMediaFor(item);
   const still = stillMediaFor(item, hero);
@@ -624,6 +727,151 @@ function Stage({
       </div>
     </div>
   );
+}
+
+
+function SplitStage({
+  item,
+  index,
+  live,
+  reduceMotion,
+  onDone,
+}: {
+  item: DisplayItem;
+  index: number;
+  live: boolean;
+  reduceMotion: boolean;
+  onDone: () => void;
+}) {
+  const columns = item.columns ?? [];
+  const dwell = splitDwellMs(item);
+  return (
+    <div className={`relative flex min-h-0 flex-1 flex-col ${reduceMotion ? "" : "display-in"}`}>
+      <div className="mb-4 flex shrink-0 items-baseline justify-between gap-6">
+        <div>
+          {live && (
+            <p className="text-gothic text-2xl tracking-[0.4em] text-accent">
+              Incoming transmissions
+            </p>
+          )}
+          <h2 className="text-gothic text-4xl tracking-widest text-muted-foreground">
+            Command channels · turn {item.turn ?? "—"}
+          </h2>
+        </div>
+      </div>
+
+      <div
+        className="grid min-h-0 flex-1 gap-5"
+        style={{ gridTemplateColumns: `repeat(${Math.max(1, columns.length)}, minmax(0, 1fr))` }}
+      >
+        {columns.map((column, columnIndex) => (
+          <FactionTransmissionColumn
+            key={column.target_faction_id}
+            column={column}
+            index={index + columnIndex}
+            reduceMotion={reduceMotion}
+          />
+        ))}
+      </div>
+
+      <Dwell ms={dwell} onDone={onDone} />
+    </div>
+  );
+}
+
+function FactionTransmissionColumn({
+  column,
+  index,
+  reduceMotion,
+}: {
+  column: NonNullable<DisplayItem["columns"]>[number];
+  index: number;
+  reduceMotion: boolean;
+}) {
+  const entry = column.item;
+  const hero = entry ? stageMediaFor(entry) : null;
+  const still = entry ? stillMediaFor(entry, hero) : null;
+  const body = entry ? bodyTextFor(entry) : null;
+
+  return (
+    <article className="flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card/70">
+      <div className="h-2 shrink-0" style={{ backgroundColor: column.faction_colour }} />
+      {entry ? (
+        <>
+          <div className="flex shrink-0 items-center gap-3 border-b border-border p-4">
+            <span
+              className="size-12 shrink-0 overflow-hidden rounded-full border-2 bg-muted"
+              style={{ borderColor: entry.sender?.accent_colour ?? column.faction_colour }}
+            >
+              {entry.sender?.avatar?.url && (
+                <img
+                  src={entry.sender.avatar.url}
+                  alt={entry.sender.name}
+                  className="size-full object-cover"
+                />
+              )}
+            </span>
+            <span className="min-w-0">
+              <span
+                className="text-gothic block truncate text-2xl"
+                style={{ color: entry.sender?.accent_colour ?? column.faction_colour }}
+              >
+                {entry.sender?.name ?? column.faction}
+              </span>
+              <span className="block truncate text-xl text-muted-foreground">
+                {entry.sender?.title ?? column.faction}
+              </span>
+            </span>
+          </div>
+
+          <div className="relative min-h-0 flex-[5] overflow-hidden bg-background">
+            {hero ? (
+              <HeroLayer media={hero} fallback={still} index={index} reduceMotion={reduceMotion} />
+            ) : (
+              <div className="flex h-full items-center justify-center p-6">
+                <p className="dispatch text-center text-2xl text-muted-foreground">
+                  Vox-only transmission
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="flex min-h-0 flex-[4] flex-col p-5">
+            <h3 className="shrink-0 text-4xl leading-tight text-foreground">{entry.title}</h3>
+            {body && (
+              <BodyPages
+                text={body}
+                reduceMotion={reduceMotion}
+                onDone={noop}
+                className="mt-3 min-h-0 flex-1"
+                baseFontPx={22}
+                minFontPx={18}
+              />
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col justify-center p-8 text-center">
+          <p className="text-gothic text-3xl" style={{ color: column.faction_colour }}>
+            {column.faction}
+          </p>
+          <p className="mt-6 text-4xl text-muted-foreground">— no transmission —</p>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function splitDwellMs(item: DisplayItem) {
+  const longest = Math.max(
+    0,
+    ...(item.columns ?? []).map((column) => column.item?.body?.length ?? 0),
+  );
+  return PAGE_MS + Math.min(PAGE_MS * 3, Math.floor(longest / 450) * 7000);
+}
+
+function noop() {
+  /* split-card columns page independently; the card timer advances the loop */
 }
 
 
@@ -742,15 +990,19 @@ function BodyPages({
   className,
   reduceMotion,
   onDone,
+  baseFontPx = 30,
+  minFontPx = 24,
 }: {
   text: string;
   className: string;
   reduceMotion: boolean;
   onDone: () => void;
+  baseFontPx?: number;
+  minFontPx?: number;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<string[][]>([]);
-  const [fontPx, setFontPx] = useState(30);
+  const [fontPx, setFontPx] = useState(baseFontPx);
   const [page, setPage] = useState(0);
 
   useLayoutEffect(() => {
@@ -766,18 +1018,18 @@ function BodyPages({
     }
 
     const available = node.clientHeight;
-    let size = 30;
+    let size = baseFontPx;
     let laid = layout(node, paragraphs, available, size);
     // A single paragraph too tall for the stage: shrink up to 20% before we
     // resort to breaking it mid-sentence.
     if (laid.split) {
-      size = 24;
+      size = minFontPx;
       laid = layout(node, paragraphs, available, size);
     }
     setFontPx(size);
     setPages(laid.pages);
     setPage(0);
-  }, [text]);
+  }, [text, baseFontPx, minFontPx]);
 
   useEffect(() => {
     if (pages.length === 0) return;

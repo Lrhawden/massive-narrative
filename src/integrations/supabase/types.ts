@@ -225,6 +225,7 @@ export type Database = {
           created_by: string
           current_turn: number
           display_enabled: boolean
+          display_show_factions: boolean
           display_token: string | null
           faction_cap: number | null
           faction_cap_enabled: boolean
@@ -248,6 +249,7 @@ export type Database = {
           created_by?: string
           current_turn?: number
           display_enabled?: boolean
+          display_show_factions?: boolean
           display_token?: string | null
           faction_cap?: number | null
           faction_cap_enabled?: boolean
@@ -271,6 +273,7 @@ export type Database = {
           created_by?: string
           current_turn?: number
           display_enabled?: boolean
+          display_show_factions?: boolean
           display_token?: string | null
           faction_cap?: number | null
           faction_cap_enabled?: boolean
@@ -306,6 +309,7 @@ export type Database = {
           event_id: string
           id: string
           name: string
+          sort_order: number
         }
         Insert: {
           colour?: string
@@ -313,6 +317,7 @@ export type Database = {
           event_id: string
           id?: string
           name: string
+          sort_order?: number
         }
         Update: {
           colour?: string
@@ -320,6 +325,7 @@ export type Database = {
           event_id?: string
           id?: string
           name?: string
+          sort_order?: number
         }
         Relationships: [
           {

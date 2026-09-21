@@ -211,6 +211,20 @@
       "when": 1790014696454,
       "tag": "0029_staff_award_points_and_final_turn_release",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1790022552160,
+      "tag": "0030_display_faction_dispatches",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1790023095977,
+      "tag": "0031_display_faction_sort_order",
+      "breakpoints": true
     }
   ]
 }
