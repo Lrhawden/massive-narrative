@@ -16,6 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { CollapsiblePanel } from "./CollapsiblePanel";
 
 /** Staff controls for the hall screen and the end-of-campaign sealed reveal. */
 export function DisplayPanel({ eventId, status }: { eventId: string; status: string }) {
@@ -106,9 +107,8 @@ export function DisplayPanel({ eventId, status }: { eventId: string; status: str
   });
 
   return (
-    <section className="panel p-5">
-      <h2 className="text-xl text-foreground">Hall screen</h2>
-      <p className="mt-2 text-base text-muted-foreground">
+    <CollapsiblePanel title="Hall screen">
+      <p className="text-base text-muted-foreground">
         A read-only big screen anyone can point a browser at. No sign-in, nothing private on it.
       </p>
 
@@ -229,6 +229,6 @@ export function DisplayPanel({ eventId, status }: { eventId: string; status: str
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </CollapsiblePanel>
   );
 }

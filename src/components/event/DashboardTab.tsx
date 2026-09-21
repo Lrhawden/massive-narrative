@@ -14,6 +14,7 @@ import { DispatchesPanel } from "./DispatchesPanel";
 import { DisplayPanel } from "./DisplayPanel";
 import { ScoringCapsPanel } from "./ScoringCapsPanel";
 import { useEventFactions } from "./hooks";
+import { CollapsiblePanel } from "./CollapsiblePanel";
 
 export function DashboardTab({
   eventId,
@@ -135,9 +136,8 @@ export function DashboardTab({
 
       <DisplayPanel eventId={eventId} status={status} />
 
-      <section className="panel p-5">
-        <h2 className="text-xl text-foreground">Live scores</h2>
-        <ul className="mt-4 space-y-4">
+      <CollapsiblePanel title="Live scores">
+        <ul className="space-y-4">
           {tally.length === 0 && <li className="text-lg text-muted-foreground">No factions yet.</li>}
           {tally.map((faction) => (
             <li key={faction.id}>
@@ -164,18 +164,19 @@ export function DashboardTab({
             </li>
           ))}
         </ul>
-      </section>
+      </CollapsiblePanel>
 
       <ScoringCapsPanel eventId={eventId} currentTurn={currentTurn} />
 
-      <section className="panel p-5">
-        <div className="flex items-center gap-3">
-          <h2 className="text-xl text-foreground">Pending approvals</h2>
+      <CollapsiblePanel
+        title="Pending approvals"
+        badge={
           <span className="text-gothic rounded-full bg-primary px-3 py-0.5 text-base text-primary-foreground">
             {approvals.data?.length ?? 0}
           </span>
-        </div>
-        <ul className="mt-4 space-y-2">
+        }
+      >
+        <ul className="space-y-2">
           {(approvals.data?.length ?? 0) === 0 && (
             <li className="text-lg text-muted-foreground">Nothing waiting.</li>
           )}
@@ -188,11 +189,10 @@ export function DashboardTab({
         <Button variant="outline" className="mt-4 h-13 w-full text-lg" onClick={onOpenApprovals}>
           <ClipboardCheck className="mr-2 size-5" aria-hidden /> Open the approval queue
         </Button>
-      </section>
+      </CollapsiblePanel>
 
-      <section className="panel p-5">
-        <h2 className="text-xl text-foreground">Active effects</h2>
-        <ul className="mt-4 space-y-3">
+      <CollapsiblePanel title="Active effects">
+        <ul className="space-y-3">
           {active.length === 0 && (
             <li className="text-lg text-muted-foreground">Nothing live right now.</li>
           )}
@@ -205,16 +205,15 @@ export function DashboardTab({
             />
           ))}
         </ul>
-      </section>
+      </CollapsiblePanel>
 
       <PostComposer eventId={eventId} currentTurn={currentTurn} />
 
-      <section className="panel p-5">
-        <h2 className="text-xl text-foreground">Queue</h2>
+      <CollapsiblePanel title="Queue">
         {upcomingTurns.length === 0 && (
-          <p className="mt-3 text-lg text-muted-foreground">Nothing scheduled.</p>
+          <p className="text-lg text-muted-foreground">Nothing scheduled.</p>
         )}
-        <div className="mt-4 space-y-5">
+        <div className={upcomingTurns.length === 0 ? "" : "space-y-5"}>
           {upcomingTurns.map((turn) => (
             <div key={turn}>
               <p className="text-gothic text-sm text-accent">Turn {turn}</p>
@@ -233,7 +232,7 @@ export function DashboardTab({
             </div>
           ))}
         </div>
-      </section>
+      </CollapsiblePanel>
 
       <DispatchesPanel eventId={eventId} currentTurn={currentTurn} />
 
