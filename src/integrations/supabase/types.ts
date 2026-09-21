@@ -1273,6 +1273,21 @@ export type Database = {
           },
         ]
       }
+      staff_allowlist: {
+        Row: {
+          created_at: string
+          email: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+        }
+        Relationships: []
+      }
       tracker_items: {
         Row: {
           detail: string | null
@@ -1725,6 +1740,7 @@ export type Database = {
         Args: { _enabled: boolean; _event_id: string; _regenerate?: boolean }
         Returns: Json
       }
+      current_user_is_allowed: { Args: never; Returns: boolean }
       declare_outcome: {
         Args: { _condition_id: string; _event_id: string }
         Returns: Json
@@ -1743,6 +1759,7 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_event_staff: { Args: { _event_id: string }; Returns: boolean }
       is_match_participant: { Args: { _match_id: string }; Returns: boolean }
+      is_staff_email_allowed: { Args: { _email: string }; Returns: boolean }
       my_faction_id: { Args: never; Returns: string }
       my_player_event_id: { Args: never; Returns: string }
       my_player_id: { Args: never; Returns: string }

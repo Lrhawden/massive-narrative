@@ -37,9 +37,19 @@ function AuthPage() {
     e.preventDefault();
     setBusy(true);
     try {
+      const cleanEmail = email.trim().toLowerCase();
+      const { data: allowed, error: allowError } = await supabase.rpc("is_staff_email_allowed", {
+        _email: cleanEmail,
+      });
+      if (allowError) throw allowError;
+      if (!allowed) {
+        toast.error("This email address isn't approved for staff access.");
+        return;
+      }
+
       if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
-          email,
+          email: cleanEmail,
           password,
           options: { emailRedirectTo: window.location.origin },
         });
@@ -48,7 +58,7 @@ function AuthPage() {
         if (userId) {
           const { error: profileError } = await supabase
             .from("profiles")
-            .insert({ id: userId, display_name: displayName.trim() || email.split("@")[0]! });
+            .insert({ id: userId, display_name: displayName.trim() || cleanEmail.split("@")[0]! });
           if (profileError && profileError.code !== "23505") throw profileError;
         }
         if (!data.session) {
@@ -57,9 +67,20 @@ function AuthPage() {
           return;
         }
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
         if (error) throw error;
       }
+
+      const { data: stillAllowed } = await supabase.rpc("current_user_is_allowed");
+      if (!stillAllowed) {
+        await supabase.auth.signOut();
+        toast.error("This email address isn't approved for staff access.");
+        return;
+      }
+
       navigate({ to: "/events" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Sign in failed.");
@@ -67,6 +88,7 @@ function AuthPage() {
       setBusy(false);
     }
   }
+
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-8 px-5 py-14">

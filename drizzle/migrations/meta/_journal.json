@@ -183,6 +183,13 @@
       "when": 1790003277824,
       "tag": "0025_restart_event",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1790005990860,
+      "tag": "0026_staff_email_allowlist",
+      "breakpoints": true
     }
   ]
 }
