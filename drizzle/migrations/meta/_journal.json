@@ -197,6 +197,13 @@
       "when": 1790014276326,
       "tag": "0027_secret_objectives_bypass_caps",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1790014348886,
+      "tag": "0028_security_hardening_policies_and_grants",
+      "breakpoints": true
     }
   ]
 }
