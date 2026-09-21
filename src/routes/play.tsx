@@ -15,6 +15,7 @@ import { PlayerRules } from "@/components/event/PlayerRules";
 import { PlayerGallery } from "@/components/event/PlayerGallery";
 
 import { PlayerTrackers } from "@/components/event/PlayerTrackers";
+import { tierLabels, type VictoryTier } from "@/components/event/victory";
 import { isArchived, isCurrent } from "@/components/event/postLifecycle";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -116,6 +117,29 @@ function PlayerScreen() {
     },
   });
 
+
+  // The declared result. RLS only ever returns the condition once it is declared.
+  const outcome = useQuery({
+    queryKey: ["player-outcome", eventId, me.data?.player.events?.outcome_condition_id],
+    enabled: Boolean(me.data?.player.events?.outcome_condition_id),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("victory_conditions")
+        .select("id, name, tier, flavour, factions:winner_faction_id(name, colour)")
+        .eq("id", me.data!.player.events!.outcome_condition_id!)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return null;
+      const row = data as any;
+      return {
+        name: row.name as string,
+        tier: row.tier as VictoryTier,
+        flavour: (row.flavour ?? null) as string | null,
+        faction: (row.factions?.name ?? null) as string | null,
+        colour: (row.factions?.colour ?? null) as string | null,
+      };
+    },
+  });
 
   const effects = useQuery({
     queryKey: ["player-effects", eventId],
