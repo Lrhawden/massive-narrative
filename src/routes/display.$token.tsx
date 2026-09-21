@@ -250,6 +250,24 @@ function DisplayScreen() {
 
   const reveal = data?.reveal ?? null;
 
+  // A declared result takes the whole screen for twenty seconds, then the loop
+  // carries on so the dispatches it fired come round.
+  const outcome = data?.event.outcome ?? null;
+  const resultStart = useRef<{ id: string; at: number } | null>(null);
+  if (!outcome) resultStart.current = null;
+  else if (resultStart.current?.id !== outcome.id) {
+    resultStart.current = { id: outcome.id, at: Date.now() };
+  }
+  const [resultTick, setResultTick] = useState(0);
+  useEffect(() => {
+    if (!outcome) return;
+    const timer = setTimeout(() => setResultTick((n) => n + 1), RESULT_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [outcome?.id]);
+  const holdingResult =
+    Boolean(outcome && resultStart.current && Date.now() - resultStart.current.at < RESULT_HOLD_MS) ||
+    resultTick < 0;
+
   const [index, setIndex] = useState(0);
   const [live, setLive] = useState(false);
   const [revealIndex, setRevealIndex] = useState<number | null>(null);
