@@ -66,7 +66,7 @@ function PlayerScreen() {
       const { data: player, error } = await supabase
         .from("players")
         .select(
-          "id, display_name, event_id, faction_id, avatar:media!players_avatar_media_id_fkey(storage_path, alt_text), factions(name, colour), events(name, current_turn, status)",
+          "id, display_name, event_id, faction_id, avatar:media!players_avatar_media_id_fkey(storage_path, alt_text), factions(name, colour), events(name, current_turn, status, final_turn, outcome_condition_id, outcome_turn)",
         )
         .eq("auth_user_id", userData.user.id)
         .maybeSingle();
@@ -326,9 +326,41 @@ function PlayerScreen() {
   const { player, participations } = me.data;
   const factionColour = player.factions?.colour ?? "var(--color-accent)";
   const liveEffects = (effects.data ?? []).filter((effect) => effect.status === "active");
+  const event = player.events as unknown as {
+    name: string;
+    status: string;
+    current_turn: number;
+    final_turn: number | null;
+    outcome_condition_id: string | null;
+    outcome_turn: number | null;
+  } | null;
 
   return (
     <main className="mx-auto w-full max-w-2xl px-5 py-8">
+      {outcome.data && (
+        <section
+          className="panel mb-6 p-6 text-center"
+          style={{ backgroundColor: outcome.data.colour ?? "var(--color-card)" }}
+        >
+          <p className="text-gothic text-3xl tracking-widest text-foreground">
+            {tierLabels[outcome.data.tier]}
+          </p>
+          {outcome.data.faction && (
+            <p className="text-gothic mt-2 text-4xl text-foreground">{outcome.data.faction}</p>
+          )}
+          <p className="mt-2 text-xl text-foreground">{outcome.data.name}</p>
+          {outcome.data.flavour && (
+            <p className="mt-2 text-lg text-foreground/80">{outcome.data.flavour}</p>
+          )}
+        </section>
+      )}
+
+      {!outcome.data && event?.final_turn !== null && event?.final_turn !== undefined && (
+        <p className="text-gothic mb-6 rounded-md bg-primary px-4 py-3 text-center text-2xl tracking-widest text-primary-foreground">
+          FINAL TURN
+        </p>
+      )}
+
       <header className="panel p-6" style={{ borderTop: `6px solid ${factionColour}` }}>
         <p className="text-gothic text-sm text-muted-foreground">{player.events?.name}</p>
         <div className="mt-1 flex items-center gap-4">
