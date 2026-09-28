@@ -41,6 +41,7 @@ import { ObjectivesTab } from "@/components/event/ObjectivesTab";
 import { ScoresTab } from "@/components/event/ScoresTab";
 import { SendersTab } from "@/components/event/SendersTab";
 import { usePendingApprovalCount } from "@/components/event/claims";
+import { PlayerPortraitCell } from "@/components/event/PlayerPortraitCell";
 
 
 export const Route = createFileRoute("/_authenticated/events/$eventId/")({
@@ -695,7 +696,16 @@ function PlayersTab({ eventId }: { eventId: string }) {
                 </TableRow>
               ) : (
                 <TableRow key={player.id}>
-                  <TableCell className="text-lg text-foreground">{player.display_name}</TableCell>
+                  <TableCell className="text-lg text-foreground">
+                    <div className="flex items-center gap-3">
+                      <PlayerPortraitCell
+                        eventId={eventId}
+                        playerId={player.id}
+                        playerName={player.display_name}
+                      />
+                      {player.display_name}
+                    </div>
+                  </TableCell>
                   <TableCell className="text-lg" style={{ color: player.factions?.colour }}>
                     {player.factions?.name ?? "—"}
                   </TableCell>

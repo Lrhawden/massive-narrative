@@ -63,11 +63,12 @@ function Landing() {
       const { data: userData } = await supabase.auth.getUser();
       const { data: player } = await supabase
         .from("players")
-        .select("event_id")
+        .select("event_id, avatar_media_id")
         .eq("auth_user_id", userData.user?.id ?? "")
         .maybeSingle();
 
-      if (player?.event_id) {
+      // Portrait stays with the code; only ask again if none is set (or the DM reset it).
+      if (player?.event_id && !player.avatar_media_id) {
         setEventId(player.event_id);
         return;
       }
