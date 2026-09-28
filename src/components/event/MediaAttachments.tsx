@@ -20,7 +20,7 @@ export function MediaPlayer({
 
   if (failed) {
     return (
-      <div className={`dispatch px-3 py-4 text-base text-muted-foreground ${className}`}>
+      <div className={`dispatch flex items-center justify-center px-3 py-4 text-center text-base text-muted-foreground ${className}`}>
         {item.alt_text ?? item.caption ?? `[${item.kind} unavailable]`}
       </div>
     );
@@ -47,24 +47,37 @@ export function MediaPlayer({
 }
 
 /** Renders a dispatch's ordered attachments: stills, gifs, video and vox audio. */
-export function MediaAttachments({ items }: { items: MediaRow[] }) {
+export function MediaAttachments({
+  items,
+  frameClassName = "",
+  mediaClassName = "",
+  flush = false,
+}: {
+  items: MediaRow[];
+  frameClassName?: string;
+  mediaClassName?: string;
+  flush?: boolean;
+}) {
   const urls = useMediaUrls(items.map((item) => item.storage_path));
   if (items.length === 0) return null;
 
   return (
-    <div className="mt-4 space-y-3">
+    <div className={`${flush ? "" : "mt-4"} space-y-3`}>
       {items.map((item) => {
         const src = item.storage_path ? urls.data?.[item.storage_path] : undefined;
         const placeholder = isPlaceholder(item);
         return (
-          <figure key={item.id} className="overflow-hidden rounded-lg border border-border">
+          <figure
+            key={item.id}
+            className={`overflow-hidden rounded-lg border border-border ${frameClassName}`}
+          >
             {placeholder && (
-              <div className="dispatch px-3 py-4 text-base text-muted-foreground">
+              <div className="dispatch flex h-full items-center justify-center px-3 py-4 text-center text-base text-muted-foreground">
                 {item.alt_text ?? item.caption ?? `[${item.kind} to come]`}
               </div>
             )}
             {!placeholder && !src && (
-              <div className="flex h-32 items-center justify-center text-base text-muted-foreground">
+              <div className="flex h-full min-h-32 items-center justify-center text-base text-muted-foreground">
                 Loading attachment…
               </div>
             )}
@@ -73,11 +86,11 @@ export function MediaAttachments({ items }: { items: MediaRow[] }) {
                 src={src}
                 alt={item.alt_text ?? item.caption ?? "Dispatch attachment"}
                 loading="lazy"
-                className="w-full"
+                className={`h-full w-full ${mediaClassName}`}
               />
             )}
             {!placeholder && src && (item.kind === "video" || item.kind === "audio") && (
-              <MediaPlayer item={item} src={src} />
+              <MediaPlayer item={item} src={src} className={`h-full ${mediaClassName}`} />
             )}
             {item.caption && (
               <figcaption className="dispatch border-t border-border px-3 py-2 text-base text-muted-foreground">
