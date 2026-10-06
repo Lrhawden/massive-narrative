@@ -139,6 +139,62 @@ export function TrackersTab({ eventId }: { eventId: string }) {
   );
 }
 
+const slugState = (s: string) =>
+  s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+
+type StateRow = TrackerState & { orig: string | null; keyTouched: boolean };
+
+function OrphanBanner({ tracker, onDone }: { tracker: StaffTracker; onDone: () => void }) {
+  const saved = statesOf(tracker);
+  const known = new Set(saved.map((s) => s.key));
+  const orphans = tracker.itemRows.filter((item) => !known.has(item.state));
+  const keys = [...new Set(orphans.map((item) => item.state))];
+  const remap = useMutation({
+    mutationFn: async (to: string) => {
+      const { data, error } = await supabase.rpc("remap_tracker_items", {
+        _tracker_id: tracker.id,
+        _from: keys,
+        _to: to,
+      });
+      if (error) throw error;
+      return (data as number) ?? 0;
+    },
+    onSuccess: (n) => {
+      toast.success(`Moved ${n} items.`);
+      onDone();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  if (orphans.length === 0) return null;
+  return (
+    <div
+      role="alert"
+      className="mt-4 rounded-lg border border-destructive bg-destructive/10 p-4 text-base text-destructive"
+    >
+      <p>
+        {orphans.length} items are in a state this tracker no longer has:{" "}
+        {keys.map((k) => `'${k}'`).join(", ")}.
+      </p>
+      {saved.length > 0 && (
+        <div className="mt-3 max-w-xs">
+          <Select disabled={remap.isPending} onValueChange={(to) => remap.mutate(to)}>
+            <SelectTrigger className="h-12 text-base" aria-label="Move these items to">
+              <SelectValue placeholder="Move them all to…" />
+            </SelectTrigger>
+            <SelectContent>
+              {saved.map((s) => (
+                <SelectItem key={s.key} value={s.key} className="text-base">
+                  {s.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TrackerCard({ eventId, tracker }: { eventId: string; tracker: StaffTracker }) {
   const queryClient = useQueryClient();
   const factions = useEventFactions(eventId);
@@ -329,6 +385,7 @@ function TrackerCard({ eventId, tracker }: { eventId: string; tracker: StaffTrac
         </ul>
       ) : (
         <>
+          <OrphanBanner tracker={tracker} onDone={refresh} />
           <ul className="mt-4 grid gap-3 sm:grid-cols-2">
             {tracker.itemRows.map((item) => {
               const info = stateInfo(tracker, item.state);
@@ -411,14 +468,14 @@ function TrackerCard({ eventId, tracker }: { eventId: string; tracker: StaffTrac
             >
               Reveal everything
             </Button>
-            {states[0] && (
+            {statesOf(tracker)[0] && (
               <Button
                 variant="outline"
                 className="h-12 text-base"
                 disabled={resetAll.isPending}
-                onClick={() => resetAll.mutate(states[0]!.key)}
+                onClick={() => resetAll.mutate(statesOf(tracker)[0]!.key)}
               >
-                Reset all to {states[0].label}
+                Reset all to {statesOf(tracker)[0]!.label}
               </Button>
             )}
           </div>
@@ -628,9 +685,12 @@ function TrackerSettings({ eventId, tracker }: { eventId: string; tracker: Staff
 
 function ItemsEditor({ eventId, tracker }: { eventId: string; tracker: StaffTracker }) {
   const queryClient = useQueryClient();
-  const [states, setStates] = useState<TrackerState[]>(() => {
+  // Each row remembers the key it was loaded with, so a rename yields old -> new.
+  const [states, setStates] = useState<StateRow[]>(() => {
     const current = statesOf(tracker);
-    return current.length > 0 ? current : starterStates;
+    return current.length > 0
+      ? current.map((s) => ({ ...s, orig: s.key, keyTouched: true }))
+      : starterStates.map((s) => ({ ...s, orig: null, keyTouched: true }));
   });
   const [bulk, setBulk] = useState("");
 
@@ -638,22 +698,49 @@ function ItemsEditor({ eventId, tracker }: { eventId: string; tracker: StaffTrac
 
   const saveStates = useMutation({
     mutationFn: async () => {
-      const clean = states
+      const rows = states
         .map((state) => ({
-          key: state.key.trim(),
+          key: slugState(state.key),
           label: state.label.trim() || state.key.trim(),
           colour: state.colour,
+          orig: state.orig,
         }))
         .filter((state) => state.key);
-      if (clean.length === 0) throw new Error("Keep at least one state.");
-      const { error } = await supabase
-        .from("trackers")
-        .update({ states: clean as never })
-        .eq("id", tracker.id);
+      if (rows.length === 0) throw new Error("Keep at least one state.");
+      const seen = new Set<string>();
+      for (const row of rows) {
+        if (seen.has(row.key)) throw new Error(`Two states use the key '${row.key}'.`);
+        seen.add(row.key);
+      }
+      const renames: Record<string, string> = {};
+      for (const row of rows) if (row.orig && row.orig !== row.key) renames[row.orig] = row.key;
+      const surviving = new Set([...rows.map((r) => r.key), ...Object.keys(renames)]);
+      const counts = new Map<string, number>();
+      for (const item of tracker.itemRows) {
+        if (!surviving.has(item.state)) counts.set(item.state, (counts.get(item.state) ?? 0) + 1);
+      }
+      const [orphan] = [...counts.entries()];
+      if (orphan) {
+        throw new Error(
+          `${orphan[1]} items are in '${orphan[0]}'. Move them first or rename this state instead.`,
+        );
+      }
+      const { data, error } = await supabase.rpc("save_tracker_states", {
+        _tracker_id: tracker.id,
+        _states: rows.map(({ key, label, colour }) => ({ key, label, colour })) as never,
+        _renames: renames as never,
+      });
       if (error) throw error;
+      return (data as { moved?: number } | null)?.moved ?? 0;
     },
-    onSuccess: () => {
-      toast.success("States saved.");
+    onSuccess: (moved) => {
+      toast.success(moved > 0 ? `States saved. Moved ${moved} items.` : "States saved.");
+      setStates((rows) =>
+        rows
+          .map((r) => ({ ...r, key: slugState(r.key), keyTouched: true }))
+          .filter((r) => r.key)
+          .map((r) => ({ ...r, orig: r.key })),
+      );
       refresh();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -726,18 +813,6 @@ function ItemsEditor({ eventId, tracker }: { eventId: string; tracker: StaffTrac
         <ul className="mt-3 space-y-3">
           {states.map((state, index) => (
             <li key={index} className="flex flex-wrap items-end gap-2">
-              <div className="w-28 space-y-1">
-                <Label className="text-sm">Key</Label>
-                <Input
-                  className="h-12 text-base"
-                  value={state.key}
-                  onChange={(e) =>
-                    setStates(
-                      states.map((row, i) => (i === index ? { ...row, key: e.target.value } : row)),
-                    )
-                  }
-                />
-              </div>
               <div className="min-w-32 flex-1 space-y-1">
                 <Label className="text-sm">Label</Label>
                 <Input
@@ -746,11 +821,35 @@ function ItemsEditor({ eventId, tracker }: { eventId: string; tracker: StaffTrac
                   onChange={(e) =>
                     setStates(
                       states.map((row, i) =>
-                        i === index ? { ...row, label: e.target.value } : row,
+                        i === index
+                          ? {
+                              ...row,
+                              label: e.target.value,
+                              key: row.keyTouched ? row.key : slugState(e.target.value),
+                            }
+                          : row,
                       ),
                     )
                   }
                 />
+              </div>
+              <div className="w-36 space-y-1">
+                <Label className="text-sm text-muted-foreground">Key</Label>
+                <Input
+                  className="h-12 font-mono text-sm text-muted-foreground"
+                  value={state.key}
+                  aria-describedby={`state-key-help-${index}`}
+                  onChange={(e) =>
+                    setStates(
+                      states.map((row, i) =>
+                        i === index ? { ...row, key: e.target.value, keyTouched: true } : row,
+                      ),
+                    )
+                  }
+                />
+                <p id={`state-key-help-${index}`} className="text-xs text-muted-foreground">
+                  used in rules and victory checks — lowercase
+                </p>
               </div>
               <div className="space-y-1">
                 <Label className="text-sm">Colour</Label>
@@ -795,7 +894,7 @@ function ItemsEditor({ eventId, tracker }: { eventId: string; tracker: StaffTrac
             variant="outline"
             className="h-12 text-base"
             onClick={() =>
-              setStates([...states, { key: "", label: "", colour: "#4A4A4A" }])
+              setStates([...states, { key: "", label: "", colour: "#4A4A4A", orig: null, keyTouched: false }])
             }
           >
             Add state
