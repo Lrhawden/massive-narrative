@@ -139,6 +139,62 @@ export function TrackersTab({ eventId }: { eventId: string }) {
   );
 }
 
+const slugState = (s: string) =>
+  s.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+
+type StateRow = TrackerState & { orig: string | null; keyTouched: boolean };
+
+function OrphanBanner({ tracker, onDone }: { tracker: StaffTracker; onDone: () => void }) {
+  const saved = statesOf(tracker);
+  const known = new Set(saved.map((s) => s.key));
+  const orphans = tracker.itemRows.filter((item) => !known.has(item.state));
+  const keys = [...new Set(orphans.map((item) => item.state))];
+  const remap = useMutation({
+    mutationFn: async (to: string) => {
+      const { data, error } = await supabase.rpc("remap_tracker_items", {
+        _tracker_id: tracker.id,
+        _from: keys,
+        _to: to,
+      });
+      if (error) throw error;
+      return (data as number) ?? 0;
+    },
+    onSuccess: (n) => {
+      toast.success(`Moved ${n} items.`);
+      onDone();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  if (orphans.length === 0) return null;
+  return (
+    <div
+      role="alert"
+      className="mt-4 rounded-lg border border-destructive bg-destructive/10 p-4 text-base text-destructive"
+    >
+      <p>
+        {orphans.length} items are in a state this tracker no longer has:{" "}
+        {keys.map((k) => `'${k}'`).join(", ")}.
+      </p>
+      {saved.length > 0 && (
+        <div className="mt-3 max-w-xs">
+          <Select disabled={remap.isPending} onValueChange={(to) => remap.mutate(to)}>
+            <SelectTrigger className="h-12 text-base" aria-label="Move these items to">
+              <SelectValue placeholder="Move them all to…" />
+            </SelectTrigger>
+            <SelectContent>
+              {saved.map((s) => (
+                <SelectItem key={s.key} value={s.key} className="text-base">
+                  {s.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function TrackerCard({ eventId, tracker }: { eventId: string; tracker: StaffTracker }) {
   const queryClient = useQueryClient();
   const factions = useEventFactions(eventId);
