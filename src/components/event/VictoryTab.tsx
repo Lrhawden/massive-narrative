@@ -130,6 +130,30 @@ export function VictoryTab({ eventId }: { eventId: string }) {
   const [adding, setAdding] = useState(false);
 
   const draftPosts = (posts.data ?? []).filter((post: any) => post.status === "draft");
+  const trackers = useStaffTrackers(eventId);
+  const trackerMetas: TrackerMeta[] = (trackers.data ?? []).map((tracker) => ({
+    name: tracker.name,
+    stateKeys: statesOf(tracker).map((state) => state.key),
+    itemCount: tracker.itemRows.length,
+  }));
+  const autoTrackerRow = (trackers.data ?? []).find((t) => t.name === draft.autoTracker);
+  const autoTrackerStates = autoTrackerRow ? statesOf(autoTrackerRow) : [];
+
+  function draftAutoCheck(): AutoCheck | null {
+    if (draft.autoKind === "tracker_state_count" && draft.autoTracker) {
+      return {
+        type: "tracker_state_count",
+        tracker: draft.autoTracker,
+        states: draft.autoStates,
+        op: draft.autoOp,
+        count: Number(draft.autoCount) || 0,
+      };
+    }
+    if (draft.autoKind === "points_lead" && draft.autoFaction) {
+      return { type: "points_lead", faction: draft.autoFaction };
+    }
+    return null;
+  }
 
   function invalidate() {
     queryClient.invalidateQueries({ queryKey: ["victory", eventId] });
@@ -138,12 +162,22 @@ export function VictoryTab({ eventId }: { eventId: string }) {
   function payload(sortOrder: number) {
     if (!draft.name.trim()) throw new Error("Give the condition a name.");
     let autoCheck: unknown = null;
-    if (draft.autoCheck.trim()) {
-      try {
-        autoCheck = JSON.parse(draft.autoCheck);
-      } catch {
-        throw new Error("The auto-check is not valid JSON.");
-      }
+    if (draft.autoKind === "tracker_state_count") {
+      if (!draft.autoTracker) throw new Error("Pick a tracker for the auto-check.");
+      if (draft.autoStates.length === 0)
+        throw new Error("Pick at least one state for the auto-check.");
+      const count = Number(draft.autoCount);
+      if (!Number.isFinite(count)) throw new Error("Give the auto-check a number of items.");
+      autoCheck = {
+        type: "tracker_state_count",
+        tracker: draft.autoTracker,
+        states: draft.autoStates,
+        op: draft.autoOp,
+        count,
+      };
+    } else if (draft.autoKind === "points_lead") {
+      if (!draft.autoFaction) throw new Error("Pick a faction for the auto-check.");
+      autoCheck = { type: "points_lead", faction: draft.autoFaction };
     }
     return {
       event_id: eventId,
