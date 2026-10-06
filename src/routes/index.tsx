@@ -155,7 +155,7 @@ function Landing() {
           fade={900}
           onDone={() => {
             setIntro(false);
-            const focus = () => codeRef.current?.focus();
+            const focus = () => { console.log("f", document.activeElement?.tagName); codeRef.current?.focus(); console.log("f2", document.activeElement?.id); };
             setTimeout(focus, 30);
             setTimeout(focus, 300);
           }}

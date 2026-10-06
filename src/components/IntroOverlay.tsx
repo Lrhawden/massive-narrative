@@ -23,6 +23,7 @@ export function IntroOverlay({ image, title, hold, fade, onDone }: Props) {
   const finish = () => {
     if (done.current) return;
     done.current = true;
+    console.log("finish");
     onDone();
   };
 
