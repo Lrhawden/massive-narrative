@@ -546,6 +546,25 @@ export function VictoryTab({ eventId }: { eventId: string }) {
                           </button>
                         );
                       })}
+                      {draft.autoStates
+                        .filter((key) => !autoTrackerStates.some((state) => state.key === key))
+                        .map((key) => (
+                          <button
+                            key={key}
+                            type="button"
+                            title="This tracker no longer has this state — tap to remove."
+                            aria-label="This tracker no longer has this state — tap to remove."
+                            className="rounded-full border border-destructive px-4 py-2 text-base text-destructive line-through decoration-destructive/60"
+                            onClick={() =>
+                              setDraft((current) => ({
+                                ...current,
+                                autoStates: current.autoStates.filter((value) => value !== key),
+                              }))
+                            }
+                          >
+                            {key}
+                          </button>
+                        ))}
                     </div>
                   )}
                 </div>
