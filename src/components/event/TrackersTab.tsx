@@ -894,7 +894,7 @@ function ItemsEditor({ eventId, tracker }: { eventId: string; tracker: StaffTrac
             variant="outline"
             className="h-12 text-base"
             onClick={() =>
-              setStates([...states, { key: "", label: "", colour: "#4A4A4A" }])
+              setStates([...states, { key: "", label: "", colour: "#4A4A4A", orig: null, keyTouched: false }])
             }
           >
             Add state
