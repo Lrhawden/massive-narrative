@@ -9,7 +9,7 @@ import { claimPlayerCode } from "@/lib/player.functions";
 import { normaliseCode } from "@/lib/codes";
 import { uploadMedia } from "@/components/event/media";
 import { IntroOverlay } from "@/components/IntroOverlay";
-import introImage from "@/assets/player-intro.jpg";
+import introImage from "@/assets/title-shot.jpg.asset.json";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
