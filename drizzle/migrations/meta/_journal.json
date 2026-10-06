@@ -239,6 +239,13 @@
       "when": 1791277929700,
       "tag": "0033_tracker_state_rename",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1791281653876,
+      "tag": "0034_export_secret_objectives_and_players",
+      "breakpoints": true
     }
   ]
 }

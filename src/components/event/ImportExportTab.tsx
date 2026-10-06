@@ -219,8 +219,9 @@ export function ImportExportTab({
       <section className="panel p-5">
         <h2 className="text-xl text-foreground">Export this campaign</h2>
         <p className="mt-1 text-base text-muted-foreground">
-          Downloads the narrative work — factions, systems, media notes, senders, presets,
-          objectives, dispatches and matches. Never players, codes or results.
+          Downloads the narrative work — factions, systems, players (names and factions),
+          media notes, senders, presets, team and secret objectives, dispatches and matches.
+          Never login codes or results.
         </p>
         <Button
           className="mt-4 h-13 w-full text-lg sm:w-auto"
