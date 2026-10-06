@@ -7,7 +7,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import {
   Select,
@@ -17,14 +16,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useEventFactions } from "./hooks";
+import { AutoCheckNote } from "./AutoCheckNote";
+import { statesOf, useStaffTrackers } from "./trackers";
 import {
-  describeAutoCheck,
+  autoCheckProblems,
   tierNames,
   useDraftPosts,
   useVictoryConditions,
+  type AutoCheck,
+  type AutoCheckOp,
+  type TrackerMeta,
   type VictoryCondition,
   type VictoryTier,
 } from "./victory";
+
+type AutoCheckKind = "none" | "tracker_state_count" | "points_lead";
 
 type Draft = {
   name: string;
@@ -35,7 +41,23 @@ type Draft = {
   delay: string;
   enabled: boolean;
   postIds: string[];
-  autoCheck: string;
+  autoKind: AutoCheckKind;
+  autoTracker: string;
+  autoStates: string[];
+  autoOp: AutoCheckOp;
+  autoCount: string;
+  autoFaction: string;
+  autoStale: boolean;
+};
+
+const autoOps: AutoCheckOp[] = ["=", ">=", "<=", ">", "<"];
+
+const opLabels: Record<AutoCheckOp, string> = {
+  "=": "exactly",
+  ">=": "at least",
+  "<=": "at most",
+  ">": "more than",
+  "<": "fewer than",
 };
 
 const blank: Draft = {
@@ -47,10 +69,37 @@ const blank: Draft = {
   delay: "20",
   enabled: true,
   postIds: [],
-  autoCheck: "",
+  autoKind: "none",
+  autoTracker: "",
+  autoStates: [],
+  autoOp: ">=",
+  autoCount: "1",
+  autoFaction: "",
+  autoStale: false,
 };
 
 function toDraft(row: VictoryCondition): Draft {
+  const check = row.auto_check as AutoCheck | null;
+  let auto: Partial<Draft> = {};
+  if (check && typeof check === "object") {
+    if (
+      check.type === "tracker_state_count" &&
+      typeof check.tracker === "string" &&
+      Array.isArray(check.states)
+    ) {
+      auto = {
+        autoKind: "tracker_state_count",
+        autoTracker: check.tracker,
+        autoStates: check.states.filter((key): key is string => typeof key === "string"),
+        autoOp: autoOps.includes(check.op as AutoCheckOp) ? (check.op as AutoCheckOp) : ">=",
+        autoCount: String(check.count ?? 1),
+      };
+    } else if (check.type === "points_lead" && typeof check.faction === "string") {
+      auto = { autoKind: "points_lead", autoFaction: check.faction };
+    } else {
+      auto = { autoStale: true };
+    }
+  }
   return {
     name: row.name,
     tier: row.tier,
@@ -60,7 +109,14 @@ function toDraft(row: VictoryCondition): Draft {
     delay: String(row.post_delay_seconds ?? 20),
     enabled: row.enabled,
     postIds: row.post_ids ?? [],
-    autoCheck: row.auto_check ? JSON.stringify(row.auto_check, null, 2) : "",
+    autoKind: "none",
+    autoTracker: "",
+    autoStates: [],
+    autoOp: ">=",
+    autoCount: "1",
+    autoFaction: "",
+    autoStale: false,
+    ...auto,
   };
 }
 
@@ -74,6 +130,30 @@ export function VictoryTab({ eventId }: { eventId: string }) {
   const [adding, setAdding] = useState(false);
 
   const draftPosts = (posts.data ?? []).filter((post: any) => post.status === "draft");
+  const trackers = useStaffTrackers(eventId);
+  const trackerMetas: TrackerMeta[] = (trackers.data ?? []).map((tracker) => ({
+    name: tracker.name,
+    stateKeys: statesOf(tracker).map((state) => state.key),
+    itemCount: tracker.itemRows.length,
+  }));
+  const autoTrackerRow = (trackers.data ?? []).find((t) => t.name === draft.autoTracker);
+  const autoTrackerStates = autoTrackerRow ? statesOf(autoTrackerRow) : [];
+
+  function draftAutoCheck(): AutoCheck | null {
+    if (draft.autoKind === "tracker_state_count" && draft.autoTracker) {
+      return {
+        type: "tracker_state_count",
+        tracker: draft.autoTracker,
+        states: draft.autoStates,
+        op: draft.autoOp,
+        count: Number(draft.autoCount) || 0,
+      };
+    }
+    if (draft.autoKind === "points_lead" && draft.autoFaction) {
+      return { type: "points_lead", faction: draft.autoFaction };
+    }
+    return null;
+  }
 
   function invalidate() {
     queryClient.invalidateQueries({ queryKey: ["victory", eventId] });
@@ -82,12 +162,22 @@ export function VictoryTab({ eventId }: { eventId: string }) {
   function payload(sortOrder: number) {
     if (!draft.name.trim()) throw new Error("Give the condition a name.");
     let autoCheck: unknown = null;
-    if (draft.autoCheck.trim()) {
-      try {
-        autoCheck = JSON.parse(draft.autoCheck);
-      } catch {
-        throw new Error("The auto-check is not valid JSON.");
-      }
+    if (draft.autoKind === "tracker_state_count") {
+      if (!draft.autoTracker) throw new Error("Pick a tracker for the auto-check.");
+      if (draft.autoStates.length === 0)
+        throw new Error("Pick at least one state for the auto-check.");
+      const count = Number(draft.autoCount);
+      if (!Number.isFinite(count)) throw new Error("Give the auto-check a number of items.");
+      autoCheck = {
+        type: "tracker_state_count",
+        tracker: draft.autoTracker,
+        states: draft.autoStates,
+        op: draft.autoOp,
+        count,
+      };
+    } else if (draft.autoKind === "points_lead") {
+      if (!draft.autoFaction) throw new Error("Pick a faction for the auto-check.");
+      autoCheck = { type: "points_lead", faction: draft.autoFaction };
     }
     return {
       event_id: eventId,
@@ -363,15 +453,168 @@ export function VictoryTab({ eventId }: { eventId: string }) {
         </Select>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-3">
         <Label className="text-base">Auto-check (optional)</Label>
-        <Textarea
-          className="min-h-24 text-base"
-          aria-label="Auto-check"
-          value={draft.autoCheck}
-          onChange={(e) => setDraft({ ...draft, autoCheck: e.target.value })}
-          placeholder={'{"type":"points_lead","faction":"Imperial Compact"}'}
-        />
+        {draft.autoStale && (
+          <p className="text-base text-destructive">
+            The saved auto-check isn't in a shape this editor understands, so it will be removed on
+            save. Rebuild it below if you still want one.
+          </p>
+        )}
+        <Select
+          value={draft.autoKind}
+          onValueChange={(value) =>
+            setDraft({ ...draft, autoKind: value as AutoCheckKind, autoStale: false })
+          }
+        >
+          <SelectTrigger className="!h-13 text-lg" aria-label="Auto-check type">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none" className="text-lg">
+              No auto-check
+            </SelectItem>
+            <SelectItem value="tracker_state_count" className="text-lg">
+              Count board items in a state
+            </SelectItem>
+            <SelectItem value="points_lead" className="text-lg">
+              A faction leads on points
+            </SelectItem>
+          </SelectContent>
+        </Select>
+
+        {draft.autoKind === "tracker_state_count" && (
+          <div className="space-y-4 rounded-md border border-border p-4">
+            <div className="space-y-2">
+              <Label className="text-base">Tracker</Label>
+              <Select
+                value={draft.autoTracker}
+                onValueChange={(value) =>
+                  setDraft({ ...draft, autoTracker: value, autoStates: [] })
+                }
+              >
+                <SelectTrigger className="!h-13 text-lg" aria-label="Auto-check tracker">
+                  <SelectValue placeholder="Pick a tracker" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(trackers.data ?? []).length === 0 && (
+                    <SelectItem value="none" disabled className="text-lg">
+                      No trackers on this event
+                    </SelectItem>
+                  )}
+                  {(trackers.data ?? []).map((tracker) => (
+                    <SelectItem key={tracker.id} value={tracker.name} className="text-lg">
+                      {tracker.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {draft.autoTracker && (
+              <>
+                <div className="space-y-2">
+                  <Label className="text-base">States to count</Label>
+                  {autoTrackerStates.length === 0 ? (
+                    <p className="text-base text-muted-foreground">
+                      This tracker has no states configured.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-2">
+                      {autoTrackerStates.map((state) => {
+                        const selected = draft.autoStates.includes(state.key);
+                        return (
+                          <button
+                            key={state.key}
+                            type="button"
+                            aria-pressed={selected}
+                            className={
+                              selected
+                                ? "rounded-full bg-accent px-4 py-2 text-base text-accent-foreground"
+                                : "rounded-full border border-border px-4 py-2 text-base text-foreground"
+                            }
+                            onClick={() =>
+                              setDraft((current) => ({
+                                ...current,
+                                autoStates: current.autoStates.includes(state.key)
+                                  ? current.autoStates.filter((key) => key !== state.key)
+                                  : [...current.autoStates, state.key],
+                              }))
+                            }
+                          >
+                            {state.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label className="text-base">Compared as</Label>
+                    <Select
+                      value={draft.autoOp}
+                      onValueChange={(value) => setDraft({ ...draft, autoOp: value as AutoCheckOp })}
+                    >
+                      <SelectTrigger className="!h-13 text-lg" aria-label="Auto-check comparison">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {autoOps.map((op) => (
+                          <SelectItem key={op} value={op} className="text-lg">
+                            {opLabels[op]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-base">Item count</Label>
+                    <Input
+                      className="h-13 text-lg"
+                      aria-label="Auto-check item count"
+                      inputMode="numeric"
+                      value={draft.autoCount}
+                      onChange={(e) => setDraft({ ...draft, autoCount: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {autoTrackerRow
+                    ? `“${autoTrackerRow.name}” has ${autoTrackerRow.itemRows.length} item(s) on the board.`
+                    : "Pick the tracker first."}
+                </p>
+                {autoCheckProblems(draftAutoCheck(), trackerMetas).map((problem) => (
+                  <p key={problem} className="text-base text-destructive">
+                    {problem}
+                  </p>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+
+        {draft.autoKind === "points_lead" && (
+          <div className="space-y-2">
+            <Label className="text-base">Faction</Label>
+            <Select
+              value={draft.autoFaction}
+              onValueChange={(value) => setDraft({ ...draft, autoFaction: value })}
+            >
+              <SelectTrigger className="!h-13 text-lg" aria-label="Auto-check faction">
+                <SelectValue placeholder="Pick a faction" />
+              </SelectTrigger>
+              <SelectContent>
+                {(factions.data ?? []).map((faction) => (
+                  <SelectItem key={faction.id} value={faction.name} className="text-lg">
+                    {faction.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
         <p className="text-sm text-muted-foreground">
           Only ever shows a “Looks met” badge. Nothing declares itself.
         </p>
@@ -438,9 +681,9 @@ export function VictoryTab({ eventId }: { eventId: string }) {
                 {!row.enabled && " · disabled"}
               </p>
               {row.flavour && <p className="text-lg text-foreground">{row.flavour}</p>}
-              {describeAutoCheck(row.auto_check) && (
+              {row.auto_check != null && (
                 <p className="text-base text-muted-foreground">
-                  Auto-check: {describeAutoCheck(row.auto_check)}
+                  Auto-check: <AutoCheckNote check={row.auto_check} trackers={trackerMetas} />
                 </p>
               )}
 

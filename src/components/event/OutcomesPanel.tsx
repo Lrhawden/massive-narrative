@@ -14,14 +14,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { CollapsiblePanel } from "./CollapsiblePanel";
+import { AutoCheckNote } from "./AutoCheckNote";
 import { useEventFactions } from "./hooks";
+import { statesOf } from "./trackers";
 import {
-  describeAutoCheck,
   evaluateAutoCheck,
   tierNames,
   useDraftPosts,
   useEventConclusion,
   useVictoryConditions,
+  type TrackerMeta,
   type VictoryCondition,
 } from "./victory";
 
@@ -44,15 +46,22 @@ export function OutcomesPanel({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("trackers")
-        .select("id, name, tracker_items(state)")
+        .select("id, name, states, tracker_items(state)")
         .eq("event_id", eventId);
       if (error) throw error;
       return (data ?? []).map((row: any) => ({
         name: row.name as string,
         items: (row.tracker_items ?? []) as { state: string }[],
+        stateKeys: statesOf(row).map((state) => state.key),
       }));
     },
   });
+
+  const trackerMetas: TrackerMeta[] = (trackers.data ?? []).map((row) => ({
+    name: row.name,
+    stateKeys: row.stateKeys,
+    itemCount: row.items.length,
+  }));
 
   const standings = useQuery({
     queryKey: ["victory-standings", eventId],
@@ -185,7 +194,8 @@ export function OutcomesPanel({
                   {(factions.data ?? []).find((faction) => faction.id === row.winner_faction_id)
                     ?.name ?? "No winner"}
                   {early && ` · not normally checkable until turn ${row.check_from_turn}`}
-                  {describeAutoCheck(row.auto_check) && ` · ${describeAutoCheck(row.auto_check)}`}
+                  {row.auto_check != null && " · "}
+                  <AutoCheckNote check={row.auto_check} trackers={trackerMetas} />
                 </p>
                 <Button className="h-13 w-full text-lg" onClick={() => setChosen(row)}>
                   <Crown className="mr-2 size-5" aria-hidden /> Declare {row.name}
