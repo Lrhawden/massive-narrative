@@ -7,7 +7,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import {
   Select,
@@ -17,14 +16,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useEventFactions } from "./hooks";
+import { AutoCheckNote } from "./AutoCheckNote";
+import { statesOf, useStaffTrackers } from "./trackers";
 import {
-  describeAutoCheck,
+  autoCheckProblems,
   tierNames,
   useDraftPosts,
   useVictoryConditions,
+  type AutoCheck,
+  type AutoCheckOp,
+  type TrackerMeta,
   type VictoryCondition,
   type VictoryTier,
 } from "./victory";
+
+type AutoCheckKind = "none" | "tracker_state_count" | "points_lead";
 
 type Draft = {
   name: string;
@@ -35,7 +41,23 @@ type Draft = {
   delay: string;
   enabled: boolean;
   postIds: string[];
-  autoCheck: string;
+  autoKind: AutoCheckKind;
+  autoTracker: string;
+  autoStates: string[];
+  autoOp: AutoCheckOp;
+  autoCount: string;
+  autoFaction: string;
+  autoStale: boolean;
+};
+
+const autoOps: AutoCheckOp[] = ["=", ">=", "<=", ">", "<"];
+
+const opLabels: Record<AutoCheckOp, string> = {
+  "=": "exactly",
+  ">=": "at least",
+  "<=": "at most",
+  ">": "more than",
+  "<": "fewer than",
 };
 
 const blank: Draft = {
@@ -47,10 +69,37 @@ const blank: Draft = {
   delay: "20",
   enabled: true,
   postIds: [],
-  autoCheck: "",
+  autoKind: "none",
+  autoTracker: "",
+  autoStates: [],
+  autoOp: ">=",
+  autoCount: "1",
+  autoFaction: "",
+  autoStale: false,
 };
 
 function toDraft(row: VictoryCondition): Draft {
+  const check = row.auto_check as AutoCheck | null;
+  let auto: Partial<Draft> = {};
+  if (check && typeof check === "object") {
+    if (
+      check.type === "tracker_state_count" &&
+      typeof check.tracker === "string" &&
+      Array.isArray(check.states)
+    ) {
+      auto = {
+        autoKind: "tracker_state_count",
+        autoTracker: check.tracker,
+        autoStates: check.states.filter((key): key is string => typeof key === "string"),
+        autoOp: autoOps.includes(check.op as AutoCheckOp) ? (check.op as AutoCheckOp) : ">=",
+        autoCount: String(check.count ?? 1),
+      };
+    } else if (check.type === "points_lead" && typeof check.faction === "string") {
+      auto = { autoKind: "points_lead", autoFaction: check.faction };
+    } else {
+      auto = { autoStale: true };
+    }
+  }
   return {
     name: row.name,
     tier: row.tier,
@@ -60,7 +109,14 @@ function toDraft(row: VictoryCondition): Draft {
     delay: String(row.post_delay_seconds ?? 20),
     enabled: row.enabled,
     postIds: row.post_ids ?? [],
-    autoCheck: row.auto_check ? JSON.stringify(row.auto_check, null, 2) : "",
+    autoKind: "none",
+    autoTracker: "",
+    autoStates: [],
+    autoOp: ">=",
+    autoCount: "1",
+    autoFaction: "",
+    autoStale: false,
+    ...auto,
   };
 }
 
