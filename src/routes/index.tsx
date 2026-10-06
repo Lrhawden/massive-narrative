@@ -151,7 +151,7 @@ function Landing() {
       {intro && (
         <IntroOverlay
           image={introImage.url}
-          hold={1600}
+          hold={10000}
           fade={900}
           onDone={() => {
             setIntro(false);
