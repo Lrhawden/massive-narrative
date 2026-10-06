@@ -22,7 +22,6 @@ import {
   starterStates,
   statesOf,
   stateInfo,
-  nextStateKey,
   trackerKinds,
   trackerKindLabels,
   trackerScopes,
@@ -395,14 +394,8 @@ function TrackerCard({ eventId, tracker }: { eventId: string; tracker: StaffTrac
                   className="rounded-lg border border-l-4 border-border bg-card p-4"
                   style={{ borderLeftColor: info?.colour ?? "#4A4A4A" }}
                 >
-                  <button
-                    type="button"
-                    className="w-full text-left"
-                    onClick={() => {
-                      const next = nextStateKey(tracker, item.state);
-                      if (next) setItemState.mutate({ itemId: item.id, state: next });
-                    }}
-                  >
+                  {/* Not tappable: with two states a stray tap silently flipped the gate. */}
+                  <div className="w-full text-left">
                     <span className="text-lg text-foreground">{item.label}</span>
                     <span className="text-gothic mt-1 block text-sm text-muted-foreground">
                       {info?.label ?? item.state}
@@ -413,11 +406,14 @@ function TrackerCard({ eventId, tracker }: { eventId: string; tracker: StaffTrac
                         {item.detail}
                       </span>
                     )}
-                  </button>
+                  </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Select
                       value={item.state}
-                      onValueChange={(state) => setItemState.mutate({ itemId: item.id, state })}
+                      disabled={setItemState.isPending}
+                      onValueChange={(state) => {
+                        if (state !== item.state) setItemState.mutate({ itemId: item.id, state });
+                      }}
                     >
                       <SelectTrigger className="h-12 flex-1 text-base">
                         <SelectValue />
