@@ -29,6 +29,8 @@ export type AutoCheck =
     }
   | { type: "points_lead"; faction: string };
 
+export type AutoCheckOp = Extract<AutoCheck, { type: "tracker_state_count" }>["op"];
+
 export const tierLabels: Record<VictoryTier, string> = {
   major: "MAJOR VICTORY",
   minor: "MINOR VICTORY",
@@ -160,4 +162,40 @@ export function describeAutoCheck(check: AutoCheck | null | undefined): string |
     return `${check.faction} leads on points`;
   }
   return null;
+}
+
+/** What the auto-check editor needs to judge a check against live tracker data. */
+export type TrackerMeta = { name: string; stateKeys: string[]; itemCount: number };
+
+/**
+ * Reasons a tracker_state_count check can never fire, judged against the
+ * tracker's real name, state keys and item count. Empty for healthy checks
+ * and for check types this does not cover.
+ */
+export function autoCheckProblems(
+  check: AutoCheck | null | undefined,
+  trackers: TrackerMeta[],
+): string[] {
+  if (!check || check.type !== "tracker_state_count") return [];
+  const tracker = trackers.find((row) => row.name === check.tracker);
+  if (!tracker) {
+    return [
+      `References tracker “${check.tracker}”, which this event does not have — this condition can never fire.`,
+    ];
+  }
+  if (!Array.isArray(check.states)) {
+    return ["Its state list is not a list, so no state can ever match — this condition can never fire."];
+  }
+  const unknownKeys = [...new Set(check.states.filter((key) => !tracker.stateKeys.includes(key)))];
+  const problems = unknownKeys.map(
+    (key) =>
+      `References state “${key}”, which “${tracker.name}” does not have — this condition can never fire.`,
+  );
+  const target = Number(check.count);
+  if (Number.isFinite(target) && target > tracker.itemCount) {
+    problems.push(
+      `Asks for ${check.count} item(s), but “${tracker.name}” only has ${tracker.itemCount} — this condition can never fire.`,
+    );
+  }
+  return problems;
 }
