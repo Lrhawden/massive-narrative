@@ -9,7 +9,7 @@ import { claimPlayerCode } from "@/lib/player.functions";
 import { normaliseCode } from "@/lib/codes";
 import { uploadMedia } from "@/components/event/media";
 import { IntroOverlay } from "@/components/IntroOverlay";
-import introImage from "@/assets/player-intro.jpg";
+import introImage from "@/assets/title-shot.jpg.asset.json";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,7 +35,7 @@ export const Route = createFileRoute("/")({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
-    links: [{ rel: "preload", as: "image", href: introImage }],
+    links: [{ rel: "preload", as: "image", href: introImage.url }],
   }),
   component: Landing,
 });
@@ -64,7 +64,7 @@ function Landing() {
         setIntro(true);
       };
       img.onerror = () => codeRef.current?.focus();
-      img.src = introImage;
+      img.src = introImage.url;
     });
     return () => {
       cancelled = true;
@@ -150,7 +150,7 @@ function Landing() {
     <>
       {intro && (
         <IntroOverlay
-          image={introImage}
+          image={introImage.url}
           hold={1600}
           fade={900}
           onDone={() => {
