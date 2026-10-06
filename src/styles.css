@@ -253,3 +253,12 @@ html.display-screen body {
     animation: none;
   }
 }
+
+@keyframes intro-scale {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}

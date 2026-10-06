@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Shield, Swords } from "lucide-react";
 
@@ -8,10 +8,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { claimPlayerCode } from "@/lib/player.functions";
 import { normaliseCode } from "@/lib/codes";
 import { uploadMedia } from "@/components/event/media";
+import { IntroOverlay } from "@/components/IntroOverlay";
+import introImage from "@/assets/player-intro.jpg";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+
+const INTRO_KEY = "mn-intro-played";
+const TITLE_KEY = "mn-title-card-played";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -27,7 +32,10 @@ export const Route = createFileRoute("/")({
         property: "og:description",
         content: "Players enter a six-character code. Staff sign in to run the campaign.",
       },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
+    links: [{ rel: "preload", as: "image", href: introImage }],
   }),
   component: Landing,
 });
@@ -40,6 +48,38 @@ function Landing() {
   const [eventId, setEventId] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [intro, setIntro] = useState(false);
+  const [titleCard, setTitleCard] = useState<{ name: string; next: () => void } | null>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (sessionStorage.getItem(INTRO_KEY)) return;
+    supabase.auth.getSession().then(({ data }) => {
+      if (cancelled || data.session) return;
+      const img = new Image();
+      img.onload = () => {
+        if (cancelled) return;
+        sessionStorage.setItem(INTRO_KEY, "1");
+        setIntro(true);
+      };
+      img.onerror = () => codeRef.current?.focus();
+      img.src = introImage;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /** Shows the event title card once per session, then runs `next`. */
+  async function withTitleCard(evId: string | null | undefined, next: () => void) {
+    if (!evId || sessionStorage.getItem(TITLE_KEY)) return next();
+    const { data } = await supabase.from("events").select("name").eq("id", evId).maybeSingle();
+    if (!data?.name) return next();
+    sessionStorage.setItem(TITLE_KEY, "1");
+    setTitleCard({ name: data.name, next });
+  }
+
 
   async function handlePlayerLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -72,7 +112,7 @@ function Landing() {
         setEventId(player.event_id);
         return;
       }
-      navigate({ to: "/play" });
+      await withTitleCard(player?.event_id, () => navigate({ to: "/play" }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not sign you in.");
     } finally {
@@ -98,13 +138,43 @@ function Landing() {
       const media = await uploadMedia(eventId, file, "Warlord portrait");
       const { error } = await supabase.rpc("set_my_portrait", { _media_id: media.id });
       if (error) throw error;
-      navigate({ to: "/play" });
+      await withTitleCard(eventId, () => navigate({ to: "/play" }));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "That picture could not be saved.");
     } finally {
       setBusy(false);
     }
   }
+
+  const overlay = (
+    <>
+      {intro && (
+        <IntroOverlay
+          image={introImage}
+          hold={1600}
+          fade={900}
+          onDone={() => {
+            setIntro(false);
+            const focus = () => codeRef.current?.focus();
+            setTimeout(focus, 30);
+            setTimeout(focus, 300);
+          }}
+        />
+      )}
+      {titleCard && (
+        <IntroOverlay
+          title={titleCard.name}
+          hold={1200}
+          fade={600}
+          onDone={() => {
+            const next = titleCard.next;
+            setTitleCard(null);
+            next();
+          }}
+        />
+      )}
+    </>
+  );
 
   if (eventId) {
     return (
@@ -152,11 +222,12 @@ function Landing() {
             size="lg"
             className="h-13 w-full text-base"
             disabled={busy}
-            onClick={() => navigate({ to: "/play" })}
+            onClick={() => withTitleCard(eventId, () => navigate({ to: "/play" }))}
           >
             Skip for now
           </Button>
         </section>
+        {overlay}
       </main>
     );
   }
@@ -185,6 +256,7 @@ function Landing() {
             </Label>
             <Input
               id="code"
+              ref={codeRef}
               inputMode="text"
               autoCapitalize="characters"
               autoComplete="off"
@@ -218,6 +290,7 @@ function Landing() {
           Staff login
         </Button>
       </section>
+      {overlay}
     </main>
   );
 }
