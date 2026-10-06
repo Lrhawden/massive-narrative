@@ -1784,6 +1784,10 @@ export type Database = {
         Args: { _note?: string; _request_id: string }
         Returns: undefined
       }
+      remap_tracker_items: {
+        Args: { _from: string[]; _to: string; _tracker_id: string }
+        Returns: number
+      }
       request_tracker_change: {
         Args: {
           _item_id: string
@@ -1804,6 +1808,10 @@ export type Database = {
       }
       reveal_sealed: { Args: { _event_id: string }; Returns: Json }
       reveal_tracker_items: { Args: { _tracker_id: string }; Returns: number }
+      save_tracker_states: {
+        Args: { _renames?: Json; _states: Json; _tracker_id: string }
+        Returns: Json
+      }
       score_headroom: {
         Args: { _event_id: string; _player_id: string; _turn: number }
         Returns: Json
