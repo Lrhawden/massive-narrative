@@ -67,6 +67,8 @@ export function DispatchesPanel({
   const [dripFrom, setDripFrom] = useState("");
   const [dripTo, setDripTo] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmRelease, setConfirmRelease] = useState(false);
+  const [confirmDrip, setConfirmDrip] = useState(false);
   const [hardTarget, setHardTarget] = useState<{ id: string; title: string } | null>(null);
   const [typed, setTyped] = useState("");
 
@@ -195,7 +197,31 @@ export function DispatchesPanel({
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const release = useMutation({
+    mutationFn: async () => {
+      const now = new Date().toISOString();
+      const unreleased = chosen.filter((row: any) => row.status !== "sent");
+      if (unreleased.length === 0) return 0;
+      const { error } = await supabase
+        .from("posts")
+        .update({ status: "sent", sent_at: now, visible_from: now })
+        .in("id", unreleased.map((row: any) => row.id));
+      if (error) throw error;
+      return unreleased.length;
+    },
+    onSuccess: (count) => {
+      toast.success(`${count} dispatches released.`);
+      setSelected([]);
+      invalidate();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
   const sentCount = chosen.filter((row: any) => row.status === "sent").length;
+  const unreleasedCount = chosen.filter((row: any) => row.status !== "sent").length;
+  const turnBound = chosen.filter(
+    (row: any) => row.status !== "sent" && row.fires_on_turn != null,
+  );
 
   return (
     <CollapsiblePanel title="Dispatches">
@@ -265,6 +291,13 @@ export function DispatchesPanel({
 
           <div className="flex flex-wrap gap-3">
             <Button
+              className="h-12 text-base"
+              disabled={release.isPending || unreleasedCount === 0}
+              onClick={() => setConfirmRelease(true)}
+            >
+              Release now
+            </Button>
+            <Button
               variant="outline"
               className="h-12 text-base"
               onClick={() => bulk.mutate({ archived_at: new Date().toISOString() })}
@@ -332,7 +365,7 @@ export function DispatchesPanel({
                 variant="outline"
                 className="h-12 text-base"
                 disabled={drip.isPending}
-                onClick={() => drip.mutate()}
+                onClick={() => (turnBound.length > 0 ? setConfirmDrip(true) : drip.mutate())}
               >
                 Space them out
               </Button>
@@ -414,6 +447,52 @@ export function DispatchesPanel({
           </li>
         ))}
       </ul>
+
+      <AlertDialog open={confirmRelease} onOpenChange={setConfirmRelease}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Release {unreleasedCount} dispatches now?</AlertDialogTitle>
+            <AlertDialogDescription className="text-base leading-relaxed">
+              Players will see them immediately. Releasing cannot be undone from here.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep them waiting</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmRelease(false);
+                release.mutate();
+              }}
+            >
+              Release now
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmDrip} onOpenChange={setConfirmDrip}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Space them out?</AlertDialogTitle>
+            <AlertDialogDescription className="text-base leading-relaxed">
+              {turnBound.length === 1 ? "1 selected dispatch is" : `${turnBound.length} selected dispatches are`}{" "}
+              tied to a turn ({turnBound.map((row: any) => row.title).join(", ")}). Spacing them out removes the
+              turn number, so they will no longer fire with that turn.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep the turns</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmDrip(false);
+                drip.mutate();
+              }}
+            >
+              Space them out
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
