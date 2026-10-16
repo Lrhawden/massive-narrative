@@ -448,6 +448,52 @@ export function DispatchesPanel({
         ))}
       </ul>
 
+      <AlertDialog open={confirmRelease} onOpenChange={setConfirmRelease}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Release {unreleasedCount} dispatches now?</AlertDialogTitle>
+            <AlertDialogDescription className="text-base leading-relaxed">
+              Players will see them immediately. Releasing cannot be undone from here.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep them waiting</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmRelease(false);
+                release.mutate();
+              }}
+            >
+              Release now
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmDrip} onOpenChange={setConfirmDrip}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Space them out?</AlertDialogTitle>
+            <AlertDialogDescription className="text-base leading-relaxed">
+              {turnBound.length === 1 ? "1 selected dispatch is" : `${turnBound.length} selected dispatches are`}{" "}
+              tied to a turn ({turnBound.map((row: any) => row.title).join(", ")}). Spacing them out removes the
+              turn number, so they will no longer fire with that turn.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep the turns</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmDrip(false);
+                drip.mutate();
+              }}
+            >
+              Space them out
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
