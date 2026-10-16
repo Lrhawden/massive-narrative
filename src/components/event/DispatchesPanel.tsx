@@ -67,6 +67,8 @@ export function DispatchesPanel({
   const [dripFrom, setDripFrom] = useState("");
   const [dripTo, setDripTo] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmRelease, setConfirmRelease] = useState(false);
+  const [confirmDrip, setConfirmDrip] = useState(false);
   const [hardTarget, setHardTarget] = useState<{ id: string; title: string } | null>(null);
   const [typed, setTyped] = useState("");
 
