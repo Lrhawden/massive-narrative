@@ -267,6 +267,13 @@
       "when": 1792155020460,
       "tag": "0037_clone_event_hero_media_and_tracker_state",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1792155667138,
+      "tag": "0038_media_read_follows_row",
+      "breakpoints": true
     }
   ]
 }
