@@ -365,7 +365,7 @@ export function DispatchesPanel({
                 variant="outline"
                 className="h-12 text-base"
                 disabled={drip.isPending}
-                onClick={() => drip.mutate()}
+                onClick={() => (turnBound.length > 0 ? setConfirmDrip(true) : drip.mutate())}
               >
                 Space them out
               </Button>
