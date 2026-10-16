@@ -23,7 +23,8 @@ const parts = [
   { key: "definitions", label: "Effect library" },
   { key: "senders", label: "Senders" },
   { key: "media", label: "Media" },
-  { key: "objectives", label: "Objectives (public and faction only)" },
+  { key: "players", label: "Players (new login codes, no portraits)" },
+  { key: "objectives", label: "Objectives (incl. secret missions of copied players)" },
   { key: "posts", label: "Dispatches (copied as drafts)" },
   { key: "trackers", label: "Trackers (items reset to their first state)" },
   { key: "rules", label: "House rules" },
@@ -92,6 +93,7 @@ export function CloneEvent({
             ["game_systems", "game systems"],
             ["effect_definitions", "effect definitions"],
             ["senders", "senders"],
+            ["players", "players"],
             ["objectives", "objectives"],
             ["posts", "dispatches"],
           ] as const
@@ -201,9 +203,8 @@ export function CloneEvent({
       </fieldset>
 
       <p className="text-base text-muted-foreground">
-        Players, codes, matches, results, live effects and scores are never copied.
-        Secret (player-assigned) missions are not copied either, so a clone is not a
-        complete pack. Turn-scheduled dispatches arrive queued and fire on their turn;
+        Copied players get fresh login codes — print new code slips. Portraits,
+        matches, results, live effects and scores are never copied. Turn-scheduled dispatches arrive queued and fire on their turn;
         hand-fired ones are held as drafts.
         {source ? ` The new event starts at turn 0.` : ""}
       </p>
