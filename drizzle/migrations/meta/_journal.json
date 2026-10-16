@@ -246,6 +246,13 @@
       "when": 1791281653876,
       "tag": "0034_export_secret_objectives_and_players",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1792154375746,
+      "tag": "0035_clone_event_preserve_scheduling",
+      "breakpoints": true
     }
   ]
 }
