@@ -25,8 +25,8 @@ const parts = [
   { key: "media", label: "Media" },
   { key: "players", label: "Players (new login codes, no portraits)" },
   { key: "objectives", label: "Objectives (incl. secret missions of copied players)" },
-  { key: "posts", label: "Dispatches (copied as drafts)" },
-  { key: "trackers", label: "Trackers (items reset to their first state)" },
+  { key: "posts", label: "Dispatches (scheduled ones queued, with lead images)" },
+  { key: "trackers", label: "Trackers (items keep their current state)" },
   { key: "rules", label: "House rules" },
   { key: "victory", label: "Victory conditions" },
 ] as const;

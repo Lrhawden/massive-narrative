@@ -260,6 +260,13 @@
       "when": 1792154555079,
       "tag": "0036_clone_event_copy_players",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1792155020460,
+      "tag": "0037_clone_event_hero_media_and_tracker_state",
+      "breakpoints": true
     }
   ]
 }
