@@ -197,7 +197,31 @@ export function DispatchesPanel({
     onError: (error: Error) => toast.error(error.message),
   });
 
+  const release = useMutation({
+    mutationFn: async () => {
+      const now = new Date().toISOString();
+      const unreleased = chosen.filter((row: any) => row.status !== "sent");
+      if (unreleased.length === 0) return 0;
+      const { error } = await supabase
+        .from("posts")
+        .update({ status: "sent", sent_at: now, visible_from: now })
+        .in("id", unreleased.map((row: any) => row.id));
+      if (error) throw error;
+      return unreleased.length;
+    },
+    onSuccess: (count) => {
+      toast.success(`${count} dispatches released.`);
+      setSelected([]);
+      invalidate();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
   const sentCount = chosen.filter((row: any) => row.status === "sent").length;
+  const unreleasedCount = chosen.filter((row: any) => row.status !== "sent").length;
+  const turnBound = chosen.filter(
+    (row: any) => row.status !== "sent" && row.fires_on_turn != null,
+  );
 
   return (
     <CollapsiblePanel title="Dispatches">
