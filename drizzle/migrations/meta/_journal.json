@@ -253,6 +253,13 @@
       "when": 1792154375746,
       "tag": "0035_clone_event_preserve_scheduling",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1792154555079,
+      "tag": "0036_clone_event_copy_players",
+      "breakpoints": true
     }
   ]
 }
