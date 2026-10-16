@@ -291,6 +291,13 @@ export function DispatchesPanel({
 
           <div className="flex flex-wrap gap-3">
             <Button
+              className="h-12 text-base"
+              disabled={release.isPending || unreleasedCount === 0}
+              onClick={() => setConfirmRelease(true)}
+            >
+              Release now
+            </Button>
+            <Button
               variant="outline"
               className="h-12 text-base"
               onClick={() => bulk.mutate({ archived_at: new Date().toISOString() })}
