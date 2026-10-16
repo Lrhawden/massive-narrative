@@ -30,6 +30,8 @@ import {
   isCurrent,
 } from "./postLifecycle";
 import { CollapsiblePanel } from "./CollapsiblePanel";
+import { HeroPicker } from "./HeroPicker";
+import { useEventMedia } from "./media";
 
 type Filter = "live" | "queued" | "archived" | "deleted";
 
@@ -483,15 +485,37 @@ function DispatchRow({
   currentTurn: number;
 }) {
   const queryClient = useQueryClient();
+  const media = useEventMedia(eventId);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(post.title as string);
   const [body, setBody] = useState((post.body as string | null) ?? "");
+  const [heroId, setHeroId] = useState<string | null>(post.hero_media_id ?? null);
+  const [revealMode, setRevealMode] = useState<string>(post.reveal_mode ?? "instant");
+  const [revealDelay, setRevealDelay] = useState(String(post.reveal_delay_ms ?? 2500));
+  const hero = useMemo(
+    () => (media.data ?? []).find((row) => row.id === heroId) ?? null,
+    [media.data, heroId],
+  );
+
+  function resetDraft() {
+    setTitle(post.title as string);
+    setBody((post.body as string | null) ?? "");
+    setHeroId(post.hero_media_id ?? null);
+    setRevealMode(post.reveal_mode ?? "instant");
+    setRevealDelay(String(post.reveal_delay_ms ?? 2500));
+  }
 
   const save = useMutation({
     mutationFn: async () => {
       const { error } = await supabase
         .from("posts")
-        .update({ title: title.trim(), body: body.trim() || null })
+        .update({
+          title: title.trim(),
+          body: body.trim() || null,
+          hero_media_id: heroId,
+          reveal_mode: heroId ? revealMode : "instant",
+          reveal_delay_ms: Number(revealDelay) || 2500,
+        })
         .eq("id", post.id);
       if (error) throw error;
     },
@@ -538,6 +562,16 @@ function DispatchRow({
             onChange={(e) => setBody(e.target.value)}
           />
         </div>
+        <HeroPicker
+          media={media.data}
+          hero={hero}
+          onHeroChange={(row) => setHeroId(row?.id ?? null)}
+          revealMode={revealMode}
+          onRevealModeChange={setRevealMode}
+          revealDelay={revealDelay}
+          onRevealDelayChange={setRevealDelay}
+          idPrefix={`row-${post.id}`}
+        />
         <div className="flex gap-3">
           <Button
             className="h-13 flex-1 text-lg"
@@ -550,8 +584,7 @@ function DispatchRow({
             variant="outline"
             className="h-13 text-lg"
             onClick={() => {
-              setTitle(post.title as string);
-              setBody((post.body as string | null) ?? "");
+              resetDraft();
               setEditing(false);
             }}
           >
