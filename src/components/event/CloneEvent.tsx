@@ -202,6 +202,9 @@ export function CloneEvent({
 
       <p className="text-base text-muted-foreground">
         Players, codes, matches, results, live effects and scores are never copied.
+        Secret (player-assigned) missions are not copied either, so a clone is not a
+        complete pack. Turn-scheduled dispatches arrive queued and fire on their turn;
+        hand-fired ones are held as drafts.
         {source ? ` The new event starts at turn 0.` : ""}
       </p>
 
