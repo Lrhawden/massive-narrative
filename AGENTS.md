@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Media library previews use fixed aspect-ratio frames with `object-cover`; this makes mixed uploads scannable without modifying source files.
+- Event media selectors share MediaPicker and mediaChoices helpers; callers own selection state and save payloads to keep presentation changes independent of persistence.
