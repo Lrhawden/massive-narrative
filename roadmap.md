@@ -1,4 +1,5 @@
 # Media picker updates
-- [ ] Add the shared searchable dropdown and selection helpers.
-- [ ] Replace lead image, attachment and rules entry choices without changing save payloads.
-- [ ] Test search, naming, ordering and unlimited reach; verify the signed-in flow on desktop and phone.
+- [x] Add the shared searchable dropdown and selection helpers.
+- [x] Replace lead image, attachment and rules entry choices without changing save payloads.
+- [x] Test search, naming, ordering and unlimited reach; isolated dropdown interactions passed on desktop and phone.
+- [ ] Verify the signed-in event flow with real media. Blocked: preview session minting could not match the requesting user; requires the user to sign in in the preview.
