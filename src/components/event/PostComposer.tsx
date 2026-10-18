@@ -25,6 +25,9 @@ import { uploadMedia, useEventMedia, useEventSenders, type MediaRow } from "./me
 import { describeSchedule, fromLocalInput } from "./postLifecycle";
 import { CollapsiblePanel } from "./CollapsiblePanel";
 import { HeroPicker } from "./HeroPicker";
+import { MediaPicker } from "./MediaPicker";
+import { isPlaceholder } from "./media";
+import { mediaLabel } from "./mediaChoices";
 
 
 
@@ -340,8 +343,11 @@ export function PostComposer({
                   key={row.id}
                   className="flex items-center gap-2 rounded-md border border-border p-3"
                 >
-                  <span className="flex-1 truncate text-base text-foreground">
-                    {index + 1}. {row.caption ?? row.alt_text ?? row.kind}
+                  <span className="min-w-0 flex-1 break-words text-base text-foreground">
+                    {index + 1}. {mediaLabel(row)}
+                    <span className="block text-sm text-muted-foreground">
+                      {row.kind}{isPlaceholder(row) && " · awaiting upload"}
+                    </span>
                   </span>
                   <Button
                     type="button"
@@ -380,22 +386,15 @@ export function PostComposer({
           {preview && attachments.length > 0 && <MediaAttachments items={attachments} />}
 
           {(media.data?.length ?? 0) > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {media.data
-                ?.filter((row) => !attachments.some((item) => item.id === row.id))
-                .slice(0, 8)
-                .map((row) => (
-                  <Button
-                    key={row.id}
-                    type="button"
-                    variant="ghost"
-                    className="h-11 text-base"
-                    onClick={() => setAttachments((current) => [...current, row])}
-                  >
-                    + {row.caption ?? row.alt_text ?? row.kind}
-                  </Button>
-                ))}
-            </div>
+            <MediaPicker
+              media={media.data}
+              label="Attachments"
+              placeholder="Choose attachment"
+              excludedIds={attachments.map((row) => row.id)}
+              onChange={(row) => {
+                if (row) setAttachments((current) => [...current, row]);
+              }}
+            />
           )}
         </div>
 

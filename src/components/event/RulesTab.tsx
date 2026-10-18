@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { PickField } from "./EffectLibraryTab";
 import { useEventFactions } from "./hooks";
 import { useEventMedia } from "./media";
+import { MediaPicker } from "./MediaPicker";
 import { RuleCard } from "./RuleCard";
 import {
   groupByCategory,
@@ -532,21 +533,13 @@ function RuleEditor({
         </div>
         <div className="space-y-2">
           <Label className="text-base">Image (optional)</Label>
-          <select
-            className="h-13 w-full rounded-md border border-border bg-card px-3 text-lg text-foreground"
-            value={value.mediaId}
-            onChange={(e) => set({ mediaId: e.target.value })}
-            aria-label="Image"
-          >
-            <option value="">No image</option>
-            {(media.data ?? [])
-              .filter((row) => row.kind === "image" || row.kind === "gif")
-              .map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.caption ?? row.alt_text ?? row.kind}
-                </option>
-              ))}
-          </select>
+          <MediaPicker
+            media={media.data?.filter((row) => row.kind === "image" || row.kind === "gif")}
+            value={media.data?.find((row) => row.id === value.mediaId) ?? null}
+            onChange={(row) => set({ mediaId: row?.id ?? "" })}
+            label="Rule image"
+            allowNone
+          />
         </div>
       </div>
 

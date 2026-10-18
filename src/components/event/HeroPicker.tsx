@@ -11,7 +11,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { HeroMedia } from "./HeroReveal";
-import { isPlaceholder, type MediaRow } from "./media";
+import { type MediaRow } from "./media";
+import { MediaPicker } from "./MediaPicker";
 
 /** Lead-image picker plus reveal controls, shared by the composer and the in-place editor. */
 export function HeroPicker({
@@ -63,26 +64,16 @@ export function HeroPicker({
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
-        {media
-          ?.filter((row) => row.id !== hero?.id)
-          .slice(0, 8)
-          .map((row) => {
-            const pending = isPlaceholder(row);
-            return (
-              <Button
-                key={row.id}
-                type="button"
-                variant="ghost"
-                className={`h-11 text-base ${pending ? "text-muted-foreground italic" : ""}`}
-                onClick={() => onHeroChange(row)}
-              >
-                ★ {row.caption ?? row.alt_text ?? row.kind}
-                {pending && " · awaiting upload"}
-              </Button>
-            );
-          })}
-      </div>
+      <MediaPicker
+        media={media}
+        value={hero}
+        label="Lead image"
+        allowNone
+        onChange={(row) => {
+          onHeroChange(row);
+          if (!row) onRevealModeChange("instant");
+        }}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
