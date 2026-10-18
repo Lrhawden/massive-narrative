@@ -245,7 +245,16 @@ function MediaCard({
       return;
     }
     try {
-      await navigator.clipboard.writeText(downloadLink.data.url);
+      // Sign afresh so the copied link has a full hour left. Start the
+      // clipboard operation synchronously where supported (Safari activation).
+      const freshLink = createMediaDownloadLink(row);
+      if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+        await navigator.clipboard.write([new ClipboardItem({
+          "text/plain": freshLink.then(({ url }) => new Blob([url], { type: "text/plain" })),
+        })]);
+      } else {
+        await navigator.clipboard.writeText((await freshLink).url);
+      }
       toast.success("Link copied — works for one hour.");
     } catch {
       toast.error("Could not copy the link. Allow clipboard access and try again.");
