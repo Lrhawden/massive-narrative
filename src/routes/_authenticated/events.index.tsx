@@ -12,6 +12,14 @@ import { CloneEvent } from "@/components/event/CloneEvent";
 import { DeleteEventButton } from "@/components/event/DeleteEventButton";
 
 export const Route = createFileRoute("/_authenticated/events/")({
+  head: () => ({ meta: [
+    { title: "Campaign Events — Massive Narrative" },
+    { name: "description", content: "Create, clone and open your narrative campaign events." },
+    { property: "og:title", content: "Campaign Events — Massive Narrative" },
+    { property: "og:description", content: "Create, clone and open your narrative campaign events." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
   component: EventsPage,
 });
 

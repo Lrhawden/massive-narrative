@@ -1,4 +1,6 @@
-import { isPlaceholder, type MediaRow } from "./media";
+import type { MediaRow } from "./media";
+
+const pending = (row: MediaRow) => Boolean(row.pending_upload) || !row.storage_path;
 
 export function mediaLabel(row: MediaRow) {
   return row.ref ?? row.caption ?? row.alt_text ?? "(unnamed)";
@@ -14,6 +16,6 @@ export function mediaChoiceGroups(rows: MediaRow[], search: string) {
     kind,
     items: matches
       .filter((row) => (row.kind === "gif" ? "image" : row.kind) === kind)
-      .sort((a, b) => Number(isPlaceholder(b)) - Number(isPlaceholder(a)) || mediaLabel(a).localeCompare(mediaLabel(b))),
+      .sort((a, b) => Number(pending(b)) - Number(pending(a)) || mediaLabel(a).localeCompare(mediaLabel(b))),
   })).filter((group) => group.items.length > 0);
 }

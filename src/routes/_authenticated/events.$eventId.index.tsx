@@ -45,6 +45,14 @@ import { PlayerPortraitCell } from "@/components/event/PlayerPortraitCell";
 
 
 export const Route = createFileRoute("/_authenticated/events/$eventId/")({
+  head: () => ({ meta: [
+    { title: "Campaign Control — Massive Narrative" },
+    { name: "description", content: "Manage campaign turns, dispatches, players and house rules." },
+    { property: "og:title", content: "Campaign Control — Massive Narrative" },
+    { property: "og:description", content: "Manage campaign turns, dispatches, players and house rules." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
   validateSearch: (search: Record<string, unknown>) => ({
     tab: typeof search["tab"] === "string" ? (search["tab"] as string) : undefined,
   }),

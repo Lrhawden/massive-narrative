@@ -16,6 +16,8 @@ export const Route = createFileRoute("/auth")({
         content: "Admins and dungeon masters sign in to create and run campaign events.",
       },
       { property: "og:title", content: "Staff Login — Massive Narrative" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       {
         property: "og:description",
         content: "Admins and dungeon masters sign in to run campaign events.",

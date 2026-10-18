@@ -38,6 +38,8 @@ export const Route = createFileRoute("/play")({
         content: "Your faction, your dispatches, live effects and every match you are fighting.",
       },
       { property: "og:title", content: "My Campaign — Massive Narrative" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
       {
         property: "og:description",
         content: "Your dispatches, the effects in play and your matches this turn.",

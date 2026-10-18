@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { isPlaceholder, useMediaUrls, type MediaRow } from "./media";
 import { mediaChoiceGroups, mediaLabel } from "./mediaChoices";
 
-function MediaThumbnail({ row, src }: { row: MediaRow; src?: string }) {
+function MediaThumbnail({ row, src }: { row: MediaRow; src: string | undefined }) {
   const [failed, setFailed] = useState(false);
   const Icon = row.kind === "video" ? Film : row.kind === "audio" ? Music : FileImage;
   return (

@@ -6,6 +6,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/_authenticated/events/$eventId/print")({
+  head: () => ({ meta: [
+    { title: "Player Code Slips — Massive Narrative" },
+    { name: "description", content: "Print campaign entry slips for your players." },
+    { property: "og:title", content: "Player Code Slips — Massive Narrative" },
+    { property: "og:description", content: "Print campaign entry slips for your players." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
   component: PrintSlips,
 });
 
