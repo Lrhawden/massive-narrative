@@ -12,6 +12,7 @@ import { createMediaDownloadLink, startMediaDownload } from "./mediaDownloads";
 import { downloadableMedia, needsBulkDownloadWarning } from "./mediaDownloadRules";
 import { mediaLabel } from "./mediaChoices";
 import { MediaAttachments } from "./MediaAttachments";
+import { AnimateStillButton } from "./AnimateStill";
 import {
   attachFileToMedia,
   canPlayMime,
@@ -403,6 +404,7 @@ function MediaCard({
           Save details
         </Button>
         {!placeholder && <>
+          {(row.kind === "image" || row.kind === "gif") && <AnimateStillButton row={row} compact />}
           <Button type="button" variant="outline" size="icon" className="size-12 shrink-0" aria-label="Download media" title="Download" disabled={downloadLink.isFetching} onClick={downloadFile}>
             <Download className="size-5" aria-hidden />
           </Button>
