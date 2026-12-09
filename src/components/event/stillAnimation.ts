@@ -113,8 +113,11 @@ const RECORDER_TYPES = [
  * Prefer MP4 (plays on iPhones, iPads and most TVs); fall back to WebM.
  * Returns null when this browser cannot record video at all.
  */
-export function pickRecorderType(isSupported: (type: string) => boolean) {
-  const recorderType = RECORDER_TYPES.find((type) => isSupported(type));
+export function pickRecorderType(
+  isSupported: (type: string) => boolean,
+  types: string[] = RECORDER_TYPES,
+) {
+  const recorderType = types.find((type) => isSupported(type));
   if (!recorderType) return null;
   const fileType = recorderType.split(";")[0] ?? recorderType;
   return { recorderType, fileType, extension: fileType === "video/mp4" ? "mp4" : "webm" };

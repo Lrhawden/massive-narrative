@@ -16,7 +16,19 @@ import {
 } from "@/components/ui/select";
 import { SenderBadge } from "./SenderBadge";
 import { useEventFactions } from "./hooks";
-import { useEventMedia, useEventSenders, uploadMedia } from "./media";
+import { sendersHaveVoiceColumn, useEventMedia, useEventSenders, uploadMedia } from "./media";
+import { voicePreset } from "./voicePresets";
+import { VoicePicker } from "./VoxStudio";
+
+const VOICE_MIGRATION_MESSAGE =
+  "Voices need a small database update (migration 0039). Ask Lovable to apply pending migrations, then try again.";
+
+/** Adds voice_preset to a sender save only when there is something to store, so saves still work before the migration. */
+function withVoice<T extends object>(payload: T, voice: string | null, hadVoice: boolean) {
+  if (!voice && !hadVoice) return payload;
+  if (!sendersHaveVoiceColumn()) throw new Error(VOICE_MIGRATION_MESSAGE);
+  return { ...payload, voice_preset: voice };
+}
 
 export function SendersTab({ eventId }: { eventId: string }) {
   const queryClient = useQueryClient();
@@ -31,6 +43,7 @@ export function SendersTab({ eventId }: { eventId: string }) {
   const [accent, setAccent] = useState("#c9a227");
   const [factionId, setFactionId] = useState("");
   const [avatarId, setAvatarId] = useState<string | null>(null);
+  const [voice, setVoice] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
@@ -38,6 +51,7 @@ export function SendersTab({ eventId }: { eventId: string }) {
   const [editAccent, setEditAccent] = useState("#c9a227");
   const [editFactionId, setEditFactionId] = useState("");
   const [editAvatarId, setEditAvatarId] = useState<string | null>(null);
+  const [editVoice, setEditVoice] = useState<string | null>(null);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["senders", eventId] });
@@ -68,14 +82,20 @@ export function SendersTab({ eventId }: { eventId: string }) {
   const add = useMutation({
     mutationFn: async () => {
       if (!name.trim()) throw new Error("Give the sender a name.");
-      const { error } = await supabase.from("senders").insert({
-        event_id: eventId,
-        name: name.trim(),
-        title: title.trim() || null,
-        accent_colour: accent,
-        faction_id: factionId || null,
-        avatar_media_id: avatarId,
-      });
+      const { error } = await supabase.from("senders").insert(
+        withVoice(
+          {
+            event_id: eventId,
+            name: name.trim(),
+            title: title.trim() || null,
+            accent_colour: accent,
+            faction_id: factionId || null,
+            avatar_media_id: avatarId,
+          },
+          voice,
+          false,
+        ),
+      );
       if (error) throw error;
     },
     onSuccess: () => {
@@ -83,6 +103,7 @@ export function SendersTab({ eventId }: { eventId: string }) {
       setTitle("");
       setAvatarId(null);
       setFactionId("");
+      setVoice(null);
       invalidate();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -92,15 +113,22 @@ export function SendersTab({ eventId }: { eventId: string }) {
     mutationFn: async () => {
       if (!editingId) return;
       if (!editName.trim()) throw new Error("Give the sender a name.");
+      const before = senders.data?.find((row) => row.id === editingId);
       const { error } = await supabase
         .from("senders")
-        .update({
-          name: editName.trim(),
-          title: editTitle.trim() || null,
-          accent_colour: editAccent,
-          faction_id: editFactionId || null,
-          avatar_media_id: editAvatarId,
-        })
+        .update(
+          withVoice(
+            {
+              name: editName.trim(),
+              title: editTitle.trim() || null,
+              accent_colour: editAccent,
+              faction_id: editFactionId || null,
+              avatar_media_id: editAvatarId,
+            },
+            editVoice,
+            Boolean(before?.voice_preset),
+          ),
+        )
         .eq("id", editingId);
       if (error) throw error;
     },
@@ -184,6 +212,9 @@ export function SendersTab({ eventId }: { eventId: string }) {
               onChange={(e) => setAccent(e.target.value)}
               className="h-13 w-20 cursor-pointer rounded-md border border-input bg-card"
             />
+          </div>
+          <div className="sm:col-span-2">
+            <VoicePicker id="sender-voice" label="Vox voice (optional)" value={voice} onChange={setVoice} allowNone />
           </div>
         </div>
 
@@ -273,6 +304,15 @@ export function SendersTab({ eventId }: { eventId: string }) {
                     className="h-13 w-20 cursor-pointer rounded-md border border-input bg-card"
                   />
                 </div>
+                <div className="sm:col-span-2">
+                  <VoicePicker
+                    id={`sender-voice-${sender.id}`}
+                    label="Vox voice"
+                    value={editVoice}
+                    onChange={setEditVoice}
+                    allowNone
+                  />
+                </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
@@ -326,6 +366,9 @@ export function SendersTab({ eventId }: { eventId: string }) {
             <li key={sender.id} className="panel flex items-center gap-4 p-4">
               <div className="min-w-0 flex-1">
                 <SenderBadge sender={sender} avatar={avatarFor(sender.avatar_media_id)} />
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Voice: {voicePreset(sender.voice_preset)?.name ?? "none"}
+                </p>
               </div>
               <Button
                 variant="outline"
@@ -337,6 +380,7 @@ export function SendersTab({ eventId }: { eventId: string }) {
                   setEditAccent(sender.accent_colour);
                   setEditFactionId(sender.faction_id ?? "");
                   setEditAvatarId(sender.avatar_media_id);
+                  setEditVoice(sender.voice_preset);
                 }}
               >
                 <Pencil className="mr-2 size-4" aria-hidden /> Edit

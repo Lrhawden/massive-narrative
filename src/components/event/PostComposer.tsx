@@ -28,6 +28,7 @@ import { HeroPicker } from "./HeroPicker";
 import { MediaPicker } from "./MediaPicker";
 import { isPlaceholder } from "./media";
 import { mediaLabel } from "./mediaChoices";
+import { VoxStudioButton } from "./VoxStudio";
 
 
 
@@ -297,6 +298,15 @@ export function PostComposer({
               <SenderBadge sender={sender} avatar={avatar} />
             </div>
           )}
+          <VoxStudioButton
+            key={`${senderId}|${title}|${body}`}
+            eventId={eventId}
+            senderId={senderId || undefined}
+            script={[title.trim(), body.trim()].filter(Boolean).join(". ")}
+            label={sender ? `Voice this dispatch as ${sender.name}` : "Voice this dispatch"}
+            className="h-12 w-full text-base sm:w-auto"
+            onSaved={(row) => setAttachments((current) => [...current, row])}
+          />
         </div>
 
         <HeroPicker

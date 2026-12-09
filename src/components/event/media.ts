@@ -28,7 +28,18 @@ export type SenderRow = {
   avatar_media_id: string | null;
   accent_colour: string;
   faction_id: string | null;
+  /** Vox voice preset id; null when none is set or the column is not migrated yet. */
+  voice_preset: string | null;
 };
+
+const SENDER_COLUMNS = "id, event_id, name, title, avatar_media_id, accent_colour, faction_id";
+
+/** False once the database is known to lack senders.voice_preset (migration 0039 not applied). */
+let senderVoiceColumn = true;
+
+export function sendersHaveVoiceColumn() {
+  return senderVoiceColumn;
+}
 
 const EXT_MIME: Record<string, string> = {
   mp4: "video/mp4",
@@ -273,13 +284,26 @@ export function useEventSenders(eventId: string | undefined) {
     queryKey: ["senders", eventId],
     enabled: Boolean(eventId),
     queryFn: async () => {
+      if (senderVoiceColumn) {
+        const withVoice = await supabase
+          .from("senders")
+          .select(`${SENDER_COLUMNS}, voice_preset`)
+          .eq("event_id", eventId!)
+          .order("name");
+        if (!withVoice.error) return (withVoice.data ?? []) as SenderRow[];
+        // 42703: undefined column. Keep senders working until the migration runs.
+        if (withVoice.error.code !== "42703" && !/voice_preset/.test(withVoice.error.message)) {
+          throw withVoice.error;
+        }
+        senderVoiceColumn = false;
+      }
       const { data, error } = await supabase
         .from("senders")
-        .select("id, event_id, name, title, avatar_media_id, accent_colour, faction_id")
+        .select(SENDER_COLUMNS)
         .eq("event_id", eventId!)
         .order("name");
       if (error) throw error;
-      return (data ?? []) as SenderRow[];
+      return ((data ?? []) as Omit<SenderRow, "voice_preset">[]).map((row) => ({ ...row, voice_preset: null }));
     },
   });
 }

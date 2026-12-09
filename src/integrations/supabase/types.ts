@@ -1237,6 +1237,7 @@ export type Database = {
           id: string
           name: string
           title: string | null
+          voice_preset: string | null
         }
         Insert: {
           accent_colour?: string
@@ -1247,6 +1248,7 @@ export type Database = {
           id?: string
           name: string
           title?: string | null
+          voice_preset?: string | null
         }
         Update: {
           accent_colour?: string
@@ -1257,6 +1259,7 @@ export type Database = {
           id?: string
           name?: string
           title?: string | null
+          voice_preset?: string | null
         }
         Relationships: [
           {

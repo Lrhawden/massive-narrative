@@ -13,6 +13,7 @@ import { downloadableMedia, needsBulkDownloadWarning } from "./mediaDownloadRule
 import { mediaLabel } from "./mediaChoices";
 import { MediaAttachments } from "./MediaAttachments";
 import { AnimateStillButton } from "./AnimateStill";
+import { VoxStudioButton } from "./VoxStudio";
 import {
   attachFileToMedia,
   canPlayMime,
@@ -110,14 +111,17 @@ export function MediaTab({ eventId }: { eventId: string }) {
           Stills, gifs, video and vox recordings you can attach to dispatches.
         </p>
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:justify-between">
-          <Button
-            className="h-13 min-w-0 text-lg sm:w-auto"
-            disabled={upload.isPending}
-            onClick={() => fileInput.current?.click()}
-          >
-            <Upload className="mr-2 size-5 shrink-0" aria-hidden />
-            <span className="truncate">{upload.isPending ? "Uploading…" : "Upload files"}</span>
-          </Button>
+          <div className="flex min-w-0 flex-wrap gap-3">
+            <Button
+              className="h-13 min-w-0 max-w-full text-lg"
+              disabled={upload.isPending}
+              onClick={() => fileInput.current?.click()}
+            >
+              <Upload className="mr-2 size-5 shrink-0" aria-hidden />
+              <span className="truncate">{upload.isPending ? "Uploading…" : "Upload files"}</span>
+            </Button>
+            <VoxStudioButton eventId={eventId} className="h-13 min-w-0 max-w-full text-lg" />
+          </div>
           <div className="flex shrink-0 items-center rounded-md border border-border bg-muted p-1" role="group" aria-label="Media view">
             {VIEW_OPTIONS.map((option) => {
               const Icon = option.icon;
