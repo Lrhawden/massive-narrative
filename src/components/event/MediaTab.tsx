@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Download, Grid2X2, Images, Link, List, Trash2, Upload } from "lucide-react";
+import { Download, FolderUp, Grid2X2, Images, Link, List, Trash2, Upload } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { createMediaDownloadLink, startMediaDownload } from "./mediaDownloads";
-import { downloadableMedia, needsBulkDownloadWarning } from "./mediaDownloadRules";
+import { downloadableMedia, matchFilesToPlaceholders, needsBulkDownloadWarning } from "./mediaDownloadRules";
 import { mediaLabel } from "./mediaChoices";
 import { MediaAttachments } from "./MediaAttachments";
 import { AnimateStillButton } from "./AnimateStill";
@@ -43,6 +43,8 @@ export function MediaTab({ eventId }: { eventId: string }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [progress, setProgress] = useState<{ current: number; total: number } | null>(null);
   const bulkBusy = useRef(false);
+  const fillInput = useRef<HTMLInputElement>(null);
+  const [fillProgress, setFillProgress] = useState<{ current: number; total: number } | null>(null);
   const files = downloadableMedia(media.data ?? []);
   const selectedFiles = downloadableMedia(media.data ?? [], selected);
 
@@ -94,6 +96,40 @@ export function MediaTab({ eventId }: { eventId: string }) {
       invalidate();
     },
     onError: (error: Error) => toast.error(error.message),
+  });
+
+  const placeholders = (media.data ?? []).filter(isPlaceholder);
+
+  // Fills imported placeholders from files named after their refs, as "Download all" names them.
+  const fill = useMutation({
+    mutationFn: async (chosen: File[]) => {
+      const { matches, unmatched } = matchFilesToPlaceholders(placeholders, chosen);
+      const byId = new Map(placeholders.map((row) => [row.id, row]));
+      const failed: string[] = [];
+      let filled = 0;
+      for (const [index, match] of matches.entries()) {
+        setFillProgress({ current: index + 1, total: matches.length });
+        try {
+          await attachFileToMedia(byId.get(match.mediaId)!, match.file);
+          filled += 1;
+        } catch {
+          failed.push(match.file.name);
+        }
+      }
+      return { filled, failed, unmatched: unmatched.map((file) => file.name) };
+    },
+    onSuccess: ({ filled, failed, unmatched }) => {
+      if (filled) toast.success(`Filled ${filled} placeholder${filled === 1 ? "" : "s"}.`);
+      if (failed.length) toast.error(`Could not upload: ${failed.join(", ")}`, { duration: 20000 });
+      if (unmatched.length) {
+        toast.warning(`No placeholder matched: ${unmatched.join(", ")}`, { duration: 20000 });
+      }
+    },
+    onError: (error: Error) => toast.error(error.message),
+    onSettled: () => {
+      setFillProgress(null);
+      invalidate();
+    },
   });
 
   const remove = useMutation({
@@ -151,6 +187,38 @@ export function MediaTab({ eventId }: { eventId: string }) {
             e.target.value = "";
           }}
         />
+        {placeholders.length > 0 && (
+          <div className="mt-4 border-t border-border pt-4">
+            <p className="text-base text-muted-foreground">
+              {placeholders.length} imported placeholder{placeholders.length === 1 ? "" : "s"} still
+              need{placeholders.length === 1 ? "s" : ""} a file. Choose the downloaded files all at
+              once and each goes to the placeholder with the same name.
+            </p>
+            <Button
+              variant="outline"
+              className="mt-3 h-12 text-base"
+              disabled={fill.isPending}
+              onClick={() => fillInput.current?.click()}
+            >
+              <FolderUp className="mr-2 size-5 shrink-0" aria-hidden />
+              {fillProgress
+                ? `Uploading ${fillProgress.current} of ${fillProgress.total}…`
+                : "Fill placeholders from files"}
+            </Button>
+            <input
+              ref={fillInput}
+              type="file"
+              multiple
+              accept="image/*,video/*,audio/*"
+              className="hidden"
+              onChange={(e) => {
+                const chosen = Array.from(e.target.files ?? []);
+                if (chosen.length) fill.mutate(chosen);
+                e.target.value = "";
+              }}
+            />
+          </div>
+        )}
       </div>
 
       {files.length > 0 && (

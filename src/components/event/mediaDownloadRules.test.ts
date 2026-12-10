@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { downloadableMedia, MEDIA_LINK_SECONDS, mediaDownloadFilename, needsBulkDownloadWarning } from "./mediaDownloadRules";
+import { downloadableMedia, matchFilesToPlaceholders, MEDIA_LINK_SECONDS, mediaDownloadFilename, needsBulkDownloadWarning, placeholderKeyForFilename } from "./mediaDownloadRules";
 import type { MediaRow } from "./media";
 
 function row(patch: Partial<MediaRow> = {}): MediaRow {
@@ -24,5 +24,17 @@ describe("media download rules", () => {
   test("warn only above twenty files", () => {
     assert.equal(needsBulkDownloadWarning(20), false);
     assert.equal(needsBulkDownloadWarning(21), true);
+  });
+  test("filename key drops extension and browser duplicate suffix", () => {
+    assert.equal(placeholderKeyForFilename("Gate-Sealed.JPG"), "gate-sealed");
+    assert.equal(placeholderKeyForFilename("cs-open-g (1).mp4"), "cs-open-g");
+    assert.equal(placeholderKeyForFilename("no-extension"), "no-extension");
+  });
+  test("files pair with placeholders by ref, one file each", () => {
+    const placeholders = [{ id: "a", ref: "gate-sealed" }, { id: "b", ref: "av:roth" }, { id: "c", ref: null }];
+    const files = [{ name: "gate-sealed.jpg" }, { name: "av-roth.png" }, { name: "c.mp4" }, { name: "gate-sealed (1).jpg" }, { name: "holiday.jpg" }];
+    const { matches, unmatched } = matchFilesToPlaceholders(placeholders, files);
+    assert.deepEqual(matches.map((m) => [m.mediaId, m.file.name]), [["a", "gate-sealed.jpg"], ["b", "av-roth.png"], ["c", "c.mp4"]]);
+    assert.deepEqual(unmatched.map((f) => f.name), ["gate-sealed (1).jpg", "holiday.jpg"]);
   });
 });
