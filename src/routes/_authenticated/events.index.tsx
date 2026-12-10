@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { LogOut, Plus } from "lucide-react";
+import { LogOut, Plus, ShieldCheck } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -52,6 +52,17 @@ function EventsPage() {
     },
   });
 
+  const staffRole = useQuery({
+    queryKey: ["staff-role"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("my_staff_role");
+      if (error) throw error;
+      return data;
+    },
+  });
+  // Owners manage staff access. Before there is an owner, an admin opens the screen to take the role.
+  const canManageStaff = staffRole.data === "owner" || staffRole.data === "admin";
+
   const createEvent = useMutation({
     mutationFn: async (eventName: string) => {
       const { data: userData } = await supabase.auth.getUser();
@@ -90,14 +101,31 @@ function EventsPage() {
           <p className="text-gothic text-sm text-accent">Massive Narrative</p>
           <h1 className="text-3xl text-foreground">Events</h1>
         </div>
-        <Button variant="outline" size="lg" onClick={signOut} className="h-12">
-          <LogOut className="mr-2 size-5" aria-hidden /> Sign out
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {canManageStaff && (
+            <Button asChild variant="outline" size="lg" className="h-12">
+              <Link to="/staff">
+                <ShieldCheck className="mr-2 size-5" aria-hidden /> Staff access
+              </Link>
+            </Button>
+          )}
+          <Button variant="outline" size="lg" onClick={signOut} className="h-12">
+            <LogOut className="mr-2 size-5" aria-hidden /> Sign out
+          </Button>
+        </div>
       </header>
 
       <section className="panel mt-8 p-6">
-        <h2 className="text-xl text-foreground">Create event</h2>
+        {staffRole.data === "staff" && (
+          <p className="text-base text-muted-foreground">
+            You can run the events an owner has ticked for you. Only admins create new events.
+          </p>
+        )}
+        <h2 className="text-xl text-foreground" hidden={staffRole.data === "staff"}>
+          Create event
+        </h2>
         <form
+          hidden={staffRole.data === "staff"}
           className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
           onSubmit={(e) => {
             e.preventDefault();

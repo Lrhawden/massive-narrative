@@ -1286,14 +1286,17 @@ export type Database = {
         Row: {
           created_at: string
           email: string
+          role: string
         }
         Insert: {
           created_at?: string
           email: string
+          role?: string
         }
         Update: {
           created_at?: string
           email?: string
+          role?: string
         }
         Relationships: []
       }
@@ -1768,11 +1771,13 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_event_staff: { Args: { _event_id: string }; Returns: boolean }
       is_match_participant: { Args: { _match_id: string }; Returns: boolean }
+      is_owner: { Args: never; Returns: boolean }
       is_staff_email_allowed: { Args: { _email: string }; Returns: boolean }
       my_faction_id: { Args: never; Returns: string }
       my_player_event_id: { Args: never; Returns: string }
       my_player_id: { Args: never; Returns: string }
       my_score_headroom: { Args: never; Returns: Json }
+      my_staff_role: { Args: never; Returns: string }
       player_score_feed: { Args: never; Returns: Json }
       player_trackers: { Args: never; Returns: Json }
       preview_advance_turn: { Args: { _event_id: string }; Returns: Json }
@@ -1835,6 +1840,18 @@ export type Database = {
         }
         Returns: Json
       }
+      staff_access_claim_owner: { Args: never; Returns: undefined }
+      staff_access_list: { Args: never; Returns: Json }
+      staff_access_remove: { Args: { _email: string }; Returns: undefined }
+      staff_access_save: {
+        Args: { _email: string; _role: string }
+        Returns: undefined
+      }
+      staff_access_set_event: {
+        Args: { _email: string; _event_id: string; _granted: boolean }
+        Returns: undefined
+      }
+      staff_access_status: { Args: never; Returns: Json }
       staff_award_points: {
         Args: {
           _bypass?: boolean

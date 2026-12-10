@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as PlayRouteImport } from './routes/play'
+import { Route as AuthenticatedStaffRouteImport } from './routes/_authenticated/staff'
 import { Route as DisplayTokenRouteImport } from './routes/display.$token'
 import { Route as GalleryTokenRouteImport } from './routes/gallery.$token'
 import { Route as AuthenticatedEventsIndexRouteImport } from './routes/_authenticated/events.index'
@@ -38,6 +39,11 @@ const PlayRoute = PlayRouteImport.update({
   id: '/play',
   path: '/play',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedStaffRoute = AuthenticatedStaffRouteImport.update({
+  id: '/staff',
+  path: '/staff',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const DisplayTokenRoute = DisplayTokenRouteImport.update({
   id: '/display/$token',
@@ -77,6 +83,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/play': typeof PlayRoute
+  '/staff': typeof AuthenticatedStaffRoute
   '/display/$token': typeof DisplayTokenRoute
   '/gallery/$token': typeof GalleryTokenRoute
   '/api/public/display-feed': typeof ApiPublicDisplayFeedRoute
@@ -88,6 +95,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/play': typeof PlayRoute
+  '/staff': typeof AuthenticatedStaffRoute
   '/display/$token': typeof DisplayTokenRoute
   '/gallery/$token': typeof GalleryTokenRoute
   '/api/public/display-feed': typeof ApiPublicDisplayFeedRoute
@@ -101,6 +109,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/play': typeof PlayRoute
+  '/_authenticated/staff': typeof AuthenticatedStaffRoute
   '/display/$token': typeof DisplayTokenRoute
   '/gallery/$token': typeof GalleryTokenRoute
   '/api/public/display-feed': typeof ApiPublicDisplayFeedRoute
@@ -114,6 +123,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/play'
+    | '/staff'
     | '/display/$token'
     | '/gallery/$token'
     | '/api/public/display-feed'
@@ -125,6 +135,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/play'
+    | '/staff'
     | '/display/$token'
     | '/gallery/$token'
     | '/api/public/display-feed'
@@ -137,6 +148,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/play'
+    | '/_authenticated/staff'
     | '/display/$token'
     | '/gallery/$token'
     | '/api/public/display-feed'
@@ -185,6 +197,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlayRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/staff': {
+      id: '/_authenticated/staff'
+      path: '/staff'
+      fullPath: '/staff'
+      preLoaderRoute: typeof AuthenticatedStaffRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/display/$token': {
       id: '/display/$token'
       path: '/display/$token'
@@ -231,12 +250,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedStaffRoute: typeof AuthenticatedStaffRoute
   AuthenticatedEventsIndexRoute: typeof AuthenticatedEventsIndexRoute
   AuthenticatedEventsEventIdPrintRoute: typeof AuthenticatedEventsEventIdPrintRoute
   AuthenticatedEventsEventIdIndexRoute: typeof AuthenticatedEventsEventIdIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedStaffRoute: AuthenticatedStaffRoute,
   AuthenticatedEventsIndexRoute: AuthenticatedEventsIndexRoute,
   AuthenticatedEventsEventIdPrintRoute: AuthenticatedEventsEventIdPrintRoute,
   AuthenticatedEventsEventIdIndexRoute: AuthenticatedEventsEventIdIndexRoute,
